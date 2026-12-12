@@ -1,0 +1,23 @@
+{
+  "mcp": {
+    "servers": {
+      "marionette": {
+        "type": "local",
+        "command": [
+          "/home/user/.local/bin/marionette_mcp"
+        ]
+      },
+      "maestro": {
+        "type": "local",
+        "command": [
+          "/tmp/opencode/maestro/bin/maestro",
+          "mcp"
+        ],
+        "environment": {
+          "JAVA_HOME": "/nix/store/5badkg3gmzg1c29akwglknkizfg6zj0g-openjdk-17.0.17+8"
+        },
+        "enabled": true
+      }
+    }
+  }
+}

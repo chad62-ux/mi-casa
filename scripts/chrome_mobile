@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Enveloppe Chromium pour `flutter run -d chrome`.
+#
+# Flutter transforme `--window-size=390,884` en deux arguments distincts
+# (`--window-size=390` et `884`). On les retire, puis on applique la taille
+# mobile correcte. Chrome impose toutefois une largeur minimale de fenêtre
+# (~500 px) : scripts/mobile_viewport.dart applique ensuite un viewport exact
+# de 390 × 884 via le Chrome DevTools Protocol.
+set -euo pipefail
+
+CHROME_BIN="${MI_CASA_CHROME_BIN:-/nix/store/3fpfx763hya10clk9wkawr3lmgfj5rlz-chromium-143.0.7499.146/bin/chromium}"
+
+args=()
+for arg in "$@"; do
+  case "$arg" in
+    --window-size=390|884) continue ;;
+  esac
+  args+=("$arg")
+done
+
+exec "$CHROME_BIN" "${args[@]}" \
+  --window-size=390,884 \
+  --force-device-scale-factor=1
