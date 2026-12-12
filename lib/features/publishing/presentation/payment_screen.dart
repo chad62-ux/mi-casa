@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -52,8 +53,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
   String get _phoneFull => '+241 ${_phoneController.text.trim()}';
 
   /// Ouvre le dialer sur le code USSD de l’opérateur (paiement réel) ;
-  /// échec silencieux sur web/plateformes sans dialer (repli simulé).
+  /// échec silencieux sur les plateformes sans dialer (repli simulé).
+  /// En web, aucun launchUrl(tel:) : Chrome afficherait un dialogue de
+  /// protocole qui bloque la page (headless démo) — retour immédiat, la
+  /// confirmation simulée (PaymentStatusScreen) prend le relais.
   Future<void> _launchUssd() async {
+    if (kIsWeb) return;
     try {
       await launchUrl(_operator.ussdUri, mode: LaunchMode.externalApplication);
     } catch (_) {
@@ -322,10 +327,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         color: scheme.primary,
                       ),
                       const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        'Paiement sécurisé',
-                        style: AppTypography.labelSm.copyWith(
-                          color: scheme.onSurfaceVariant,
+                      Flexible(
+                        child: Text(
+                          'Paiement Mobile Money · démo',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelSm.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],

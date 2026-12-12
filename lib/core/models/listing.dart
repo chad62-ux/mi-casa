@@ -135,6 +135,10 @@ class Listing {
   /// « 1 450 000 FCFA / mois » pour la location.
   String get monthlyPriceLabel => '$priceLabel / mois';
 
+  /// Prix adapté à la transaction : total « … FCFA » si le bien est à
+  /// vendre ([forSale]), « … FCFA / mois » si le bien est à louer.
+  String get displayPriceLabel => forSale ? priceLabel : monthlyPriceLabel;
+
   /// Nom court utilisé côté vendeur (« Villa contemporaine · La Sablière »).
   String get sellerTitle {
     switch (id) {

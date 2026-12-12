@@ -94,7 +94,8 @@ class _ProfileChoiceScreenState extends State<ProfileChoiceScreen> {
               PrimaryButton(
                 key: const ValueKey('profile_choice_continue'),
                 label: 'Continuer',
-                onPressed: () => context.push(AppRoutes.signup),
+                onPressed: () =>
+                    context.push(AppRoutes.signup, extra: _selected.name),
               ),
             ],
           ),

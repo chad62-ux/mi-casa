@@ -15,7 +15,7 @@ import 'profile_widgets.dart';
 class EmailVerificationScreen extends StatefulWidget {
   const EmailVerificationScreen({
     super.key,
-    this.initialEmail = 'marc.nzamba@gmail.com',
+    this.initialEmail = 'nadia.obiang@estuaire.ga',
   });
 
   final String initialEmail;

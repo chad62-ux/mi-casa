@@ -89,7 +89,31 @@ class FavoritesTab extends StatelessWidget {
                   if (saved.isNotEmpty)
                     TextButton(
                       key: const ValueKey('favorites_clear'),
-                      onPressed: favorites.clear,
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Tout effacer ?'),
+                            content: const Text(
+                              'Vos favoris seront retirés de la liste.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(false),
+                                child: const Text('Annuler'),
+                              ),
+                              TextButton(
+                                key: const ValueKey('favorites_clear_confirm'),
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(true),
+                                child: const Text('Effacer'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) favorites.clear();
+                      },
                       style: TextButton.styleFrom(
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(0, 32),
@@ -218,7 +242,7 @@ class _FavoriteCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            listing.priceLabel,
+                            listing.displayPriceLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.labelMd.copyWith(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -226,12 +227,23 @@ class _HelpScreenState extends State<HelpScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 key: const ValueKey('help_email'),
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => const SupportScreen(),
-                                    ),
-                                  );
+                                onPressed: () async {
+                                  final navigator = Navigator.of(context);
+                                  try {
+                                    final ok = await launchUrl(
+                                      Uri.parse(
+                                        'mailto:support@micasa.ga'
+                                        '?subject=MI%20CASA%20—%20Support',
+                                      ),
+                                    );
+                                    if (!ok) throw Exception();
+                                  } catch (_) {
+                                    navigator.push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => const SupportScreen(),
+                                      ),
+                                    );
+                                  }
                                 },
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: scheme.onSurface,
@@ -258,12 +270,24 @@ class _HelpScreenState extends State<HelpScreen> {
                             Expanded(
                               child: FilledButton.icon(
                                 key: const ValueKey('help_whatsapp'),
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => const SupportScreen(),
-                                    ),
-                                  );
+                                onPressed: () async {
+                                  final navigator = Navigator.of(context);
+                                  try {
+                                    final ok = await launchUrl(
+                                      Uri.parse(
+                                        'https://wa.me/24177451289'
+                                        '?text=Bonjour%20MI%20CASA%2C%20j%27ai%20besoin%20d%27aide.',
+                                      ),
+                                      mode: LaunchMode.externalApplication,
+                                    );
+                                    if (!ok) throw Exception();
+                                  } catch (_) {
+                                    navigator.push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => const SupportScreen(),
+                                      ),
+                                    );
+                                  }
                                 },
                                 style: FilledButton.styleFrom(
                                   minimumSize: const Size.fromHeight(40),

@@ -90,3 +90,9 @@ admin/.env*.local
 # ── Fichiers de session locaux (non versionnés) ───────────────────────
 .opencode/
 LIENS_LIVE.txt
+
+# ── Caches build locaux ───────────────────────────────────────────────
+**/.kotlin/
+
+# ── Vidéo de présentation : intermédiaires régénérables ───────────────
+demo-video/slides/

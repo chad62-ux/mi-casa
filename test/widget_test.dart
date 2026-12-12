@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
@@ -17,6 +19,7 @@ import 'package:oooo/features/publishing/presentation/payment_screen.dart';
 import 'package:oooo/features/publishing/presentation/subscription_screen.dart';
 import 'package:oooo/features/publishing/presentation/transaction_receipt_screen.dart';
 import 'package:oooo/features/search/data/demo_listings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Les tests simulent un téléphone Android courant (390 × 884 logiques),
 /// cible principale de l'application.
@@ -66,14 +69,19 @@ Future<void> _fillPhoneAndConsent(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Fausse plateforme image pour les tests : sélection « annulée »
-/// (null), ce qui déclenche le repli démo des écrans photos.
+/// Fausse plateforme image pour les tests : retourne une vraie image
+/// (octets factices) pour exercer les aperçus photos.
 class _FakeImagePicker extends ImagePickerPlatform {
   @override
   Future<XFile?> getImageFromSource({
     required ImageSource source,
     ImagePickerOptions options = const ImagePickerOptions(),
-  }) async => null;
+  }) async => XFile.fromData(
+    base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+    ),
+    name: 'photo_test.png',
+  );
 
   @override
   Future<List<XFile>> getMultiImageWithOptions({
@@ -84,6 +92,7 @@ class _FakeImagePicker extends ImagePickerPlatform {
 void main() {
   setUp(() {
     ImagePickerPlatform.instance = _FakeImagePicker();
+    SharedPreferences.setMockInitialValues({});
   });
 
   testWidgets('Le splash affiche la marque puis mène à l’onboarding', (
@@ -195,7 +204,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('home_see_all_featured')));
     await tester.pumpAndSettle();
-    expect(find.text('4 biens trouvés'), findsOneWidget);
+    expect(find.text('10 biens trouvés'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('search_card_villa-sabliere')),
       findsOneWidget,
@@ -215,7 +224,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('nav_search')));
     await tester.pumpAndSettle();
-    expect(find.text('4 biens trouvés'), findsOneWidget);
+    expect(find.text('10 biens trouvés'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('search_card_villa-sabliere')),
       findsOneWidget,
@@ -304,7 +313,7 @@ void main() {
     expect(find.byKey(const ValueKey('detail_price')), findsOneWidget);
     expect(find.text('1 450 000 FCFA / mois'), findsWidgets);
     expect(find.text('Bien vérifié'), findsOneWidget);
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('1 / 1'), findsOneWidget);
 
     // La photo ouvre la galerie plein écran.
     await tester.tap(find.byKey(const ValueKey('detail_photo_0')));
@@ -328,7 +337,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('detail_back')));
     await tester.tap(find.byKey(const ValueKey('detail_back')));
     await tester.pumpAndSettle();
-    expect(find.text('4 biens trouvés'), findsOneWidget);
+    expect(find.text('10 biens trouvés'), findsOneWidget);
   });
 
   testWidgets('Les filtres s’ouvrent depuis la recherche', (tester) async {
@@ -377,15 +386,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('discussion_send')));
     await tester.pumpAndSettle();
     expect(find.text('Bonjour, je confirme demain 10h.'), findsOneWidget);
-    // Premier envoi simulé en échec : réessai transforme la bulle en envoyée.
-    expect(find.text('Non envoyé'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('discussion_retry')));
-    await tester.pumpAndSettle();
+    // Envoi réussi du premier coup (démo déterministe) : aucun échec simulé.
     expect(find.text('Non envoyé'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('discussion_back')));
     await tester.pumpAndSettle();
-    expect(find.text('3 non lus'), findsOneWidget);
+    // Nadia lue à l'ouverture : il reste 1 non-lu (Estuaire Immo).
+    expect(find.text('1 non lus'), findsOneWidget);
   });
 
   testWidgets('La carte des biens s’ouvre depuis la recherche', (tester) async {
@@ -400,7 +407,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('search_map')));
     await tester.pumpAndSettle();
 
-    expect(find.text('4 biens dans cette zone'), findsOneWidget);
+    expect(find.text('10 biens dans cette zone'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('map_pin_villa-sabliere')),
       findsOneWidget,
@@ -422,7 +429,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('map_list_button')));
     await tester.pumpAndSettle();
-    expect(find.text('4 biens trouvés'), findsOneWidget);
+    expect(find.text('10 biens trouvés'), findsOneWidget);
   });
 
   testWidgets('Le profil agence s’ouvre depuis le profil', (tester) async {
@@ -498,18 +505,29 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('filters_neighborhoods_field')));
     await tester.pumpAndSettle();
     expect(find.text('Quartiers'), findsWidgets);
-    expect(find.text('42 biens'), findsOneWidget);
+    // Total réel démo : Sablière (1) + Batterie IV (1).
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('neighborhoods_total')))
+          .data,
+      '2 biens',
+    );
 
     await tester.ensureVisible(
-      find.byKey(const ValueKey('neighborhood_row_Louis')),
+      find.byKey(const ValueKey('neighborhood_row_Balise')),
     );
-    await tester.tap(find.byKey(const ValueKey('neighborhood_row_Louis')));
+    await tester.tap(find.byKey(const ValueKey('neighborhood_row_Balise')));
     await tester.pumpAndSettle();
-    expect(find.text('57 biens'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('neighborhoods_total')))
+          .data,
+      '3 biens',
+    );
 
     await tester.tap(find.byKey(const ValueKey('neighborhoods_apply')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Louis'), findsWidgets);
+    expect(find.textContaining('Balise'), findsWidgets);
 
     await tester.ensureVisible(find.byKey(const ValueKey('filters_apply')));
     await tester.tap(find.byKey(const ValueKey('filters_apply')));
@@ -606,18 +624,8 @@ void main() {
       resultsScrollable.position.maxScrollExtent,
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('Impossible de charger plus de résultats'),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('search_retry')));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Impossible de charger plus de résultats'),
-      findsOneWidget,
-    );
+    expect(find.text('Fin des résultats'), findsOneWidget);
+    expect(find.textContaining('catalogue de démonstration'), findsOneWidget);
   });
 
   testWidgets('Contacter ouvre la feuille puis la discussion', (tester) async {
@@ -739,6 +747,9 @@ void main() {
     // Étape 5 : récapitulatif puis publication.
     expect(find.text('Appartement lumineux à La Sablière'), findsOneWidget);
     expect(find.textContaining('5 ch.'), findsWidgets);
+    await tester.ensureVisible(find.byKey(const ValueKey('publish_certify')));
+    await tester.tap(find.byKey(const ValueKey('publish_certify')));
+    await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('publish_submit')));
     await tester.tap(find.byKey(const ValueKey('publish_submit')));
     await tester.pumpAndSettle();
@@ -774,6 +785,10 @@ void main() {
     await tester.enterText(
       find.byKey(const ValueKey('security_confirm')),
       'abcd1234',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('security_current')),
+      'ancien123',
     );
     await tester.ensureVisible(find.byKey(const ValueKey('security_update')));
     await tester.tap(find.byKey(const ValueKey('security_update')));
@@ -916,9 +931,11 @@ void main() {
     expect(find.text('Choisissez l’apparence de MI CASA.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('theme_dark')));
     await tester.pump();
+    // Sombre est en « Bientôt » non sélectionnable : aucun effet, aucun
+    // message ; Appliquer garde le thème Clair et ferme la feuille.
     await tester.tap(find.byKey(const ValueKey('theme_apply')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('prochaine mise à jour'), findsOneWidget);
+    expect(find.text('Choisissez l’apparence de MI CASA.'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
 
     await tester.ensureVisible(find.byKey(const ValueKey('settings_storage')));
@@ -1100,6 +1117,15 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('otp_box_0')), '482913');
     await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('new_password_field')),
+      'Gabon2026!',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('new_password_confirm')),
+      'Gabon2026!',
+    );
+    await tester.pump();
     expect(find.text('Nouveau mot de passe'), findsWidgets);
     expect(find.text('Très fort'), findsOneWidget);
 
@@ -1148,10 +1174,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('messages_search_open')));
     await tester.pumpAndSettle();
-    expect(find.text('3 résultats'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('message_search_clear')));
-    await tester.pumpAndSettle();
+    // Ouverture à vide : toutes les conversations sont affichées.
     expect(find.text('4 résultats'), findsOneWidget);
 
     await tester.enterText(
@@ -1222,7 +1245,8 @@ void main() {
       find.byKey(const ValueKey('search_entry_city_Port-Gentil')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('0 biens trouvés'), findsOneWidget);
+    // Port-Gentil a 2 annonces démo (Balise + Mandji).
+    expect(find.text('2 biens trouvés'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('search_save')));
     await tester.pumpAndSettle();
@@ -1233,7 +1257,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('save_search_submit')));
     await tester.pumpAndSettle();
-    expect(find.text('Recherche enregistrée'), findsOneWidget);
+    expect(find.textContaining('Recherche enregistrée'), findsOneWidget);
   });
 
   testWidgets('Le détail de mon annonce permet d’archiver', (tester) async {
@@ -1357,7 +1381,7 @@ void main() {
     // Changement de numéro : saisie → code → confirmation.
     await tester.tap(find.byKey(const ValueKey('security_phone')));
     await tester.pumpAndSettle();
-    expect(find.text('+241 077 42 19 08'), findsOneWidget);
+    expect(find.text('+241 077 45 12 89'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('change_phone_send')));
     await tester.tap(find.byKey(const ValueKey('change_phone_send')));
     await tester.pump();
@@ -1403,11 +1427,20 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('agency_invitation_accept')),
     );
-    await tester.tap(find.byKey(const ValueKey('agency_invitation_accept')));
+    // E-mail destinataire ≠ compte connecté : « Accepter » est désactivé.
+    final acceptButton = tester.widget<FilledButton>(
+      find.byKey(const ValueKey('agency_invitation_accept')),
+    );
+    expect(acceptButton.onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('agency_invitation_decline')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('agency_invitation_decline_confirm')),
+    );
     await tester.pumpAndSettle();
     expect(
-      find.text('Invitation acceptée — bienvenue chez Estuaire Immo'),
-      findsOneWidget,
+      find.byKey(const ValueKey('agency_invitation_accept')),
+      findsNothing,
     );
     await tester.pump(const Duration(seconds: 5));
   });
@@ -1663,7 +1696,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Badge de non-lus sur l'onglet Messages (total démo = 3).
+    // Badge de non-lus sur l'onglet Messages (Nadia déjà lue par le test
+    // de discussion précédent : il ne reste qu'Estuaire Immo = 1).
     expect(
       tester
           .widget<Text>(
@@ -1673,7 +1707,7 @@ void main() {
             ),
           )
           .data,
-      '3',
+      '1',
     );
 
     await tester.tap(find.byKey(const ValueKey('nav_messages')));
@@ -1681,31 +1715,21 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('messages_conversation_nadia')));
     await tester.pumpAndSettle();
 
-    // Premier envoi : échec simulé existant, puis réessai réussi.
+    // Premier envoi : réussi immédiatement (démo déterministe).
+    // Pumps de 100 ms : laisse le scroll animé se terminer sans franchir
+    // les seuils simulés (distribué 800 ms, saisie 900 ms, réponse 2,4 s).
     await tester.enterText(
       find.byKey(const ValueKey('discussion_input')),
       'Premier message',
     );
     await tester.tap(find.byKey(const ValueKey('discussion_send')));
-    await tester.pumpAndSettle();
-    expect(find.text('Non envoyé'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('discussion_retry')));
-    await tester.pumpAndSettle();
-
-    // Deuxième envoi : coche « envoyé » immédiate sur la bulle ajoutée.
-    // Pumps de 100 ms : laisse le scroll animé se terminer sans franchir
-    // les seuils simulés (distribué 800 ms, saisie 900 ms, réponse 2,4 s).
-    await tester.enterText(
-      find.byKey(const ValueKey('discussion_input')),
-      'Deuxième message',
-    );
-    await tester.tap(find.byKey(const ValueKey('discussion_send')));
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+    expect(find.text('Non envoyé'), findsNothing);
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('discussion_message_out_5')),
+        of: find.byKey(const ValueKey('discussion_message_out_4')),
         matching: find.byIcon(Icons.check),
       ),
       findsOneWidget,
@@ -1732,7 +1756,7 @@ void main() {
     );
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('discussion_message_out_5')),
+        of: find.byKey(const ValueKey('discussion_message_out_4')),
         matching: find.byIcon(Icons.check),
       ),
       findsNothing,
@@ -1912,7 +1936,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
 
-    // Facture PDF : échec à 68 % puis réessai réussi.
+    // Facture PDF : génération directe jusqu'à « Facture prête ».
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -1929,13 +1953,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('receipt_invoice')));
     await tester.pumpAndSettle();
     expect(find.text('Facture PDF'), findsWidgets);
-    for (var i = 0; i < 25; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-    expect(find.byKey(const ValueKey('invoice_failed')), findsOneWidget);
-    expect(find.text('Téléchargement interrompu'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('invoice_retry')));
-    for (var i = 0; i < 15; i++) {
+    for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
     expect(find.text('Facture prête'), findsOneWidget);
@@ -2028,7 +2046,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('conversation_delete_confirm')));
     await tester.pumpAndSettle();
     expect(find.text('Conversation supprimée'), findsOneWidget);
-    expect(find.text('3 non lus'), findsOneWidget);
+    // Nadia lue et supprimée : il ne reste qu'Estuaire Immo (1 non-lu).
+    expect(find.text('1 non lus'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 

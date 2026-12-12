@@ -6,16 +6,27 @@ import '../../../core/theme/app_typography.dart';
 import '../data/demo_listings.dart';
 
 class _RecentSearch {
-  const _RecentSearch(this.title, this.subtitle);
+  const _RecentSearch(this.title, this.subtitle, this.query);
 
   final String title;
   final String subtitle;
+
+  /// Mot-clé réellement soumis à la recherche (le libellé ne matche rien).
+  final String query;
 }
 
 const _initialRecents = [
-  _RecentSearch('Villa 4 ch. · Sablière', 'Libreville · Location'),
-  _RecentSearch('Appartement · Batterie IV', 'Libreville · Max 750 000 FCFA'),
-  _RecentSearch('Terrain constructible · Angondjé', 'Akanda · Achat'),
+  _RecentSearch('Villa 4 ch. · Sablière', 'Libreville · Location', 'Sablière'),
+  _RecentSearch(
+    'Appartement · Batterie IV',
+    'Libreville · Max 750 000 FCFA',
+    'Batterie IV',
+  ),
+  _RecentSearch(
+    'Terrain constructible · Angondjé',
+    'Akanda · Achat',
+    'terrain',
+  ),
 ];
 
 const _cityNames = [
@@ -37,6 +48,7 @@ const _propertyTypes = <(String, IconData)>[
   ('Appartement', Icons.apartment),
   ('Villa', Icons.villa),
   ('Duplex', Icons.house_outlined),
+  ('Maison', Icons.home_outlined),
   ('Terrain', Icons.landscape_outlined),
   ('Bureau', Icons.business_center_outlined),
   ('Commerce', Icons.storefront_outlined),
@@ -324,7 +336,7 @@ class _SearchEntryScreenState extends State<SearchEntryScreen> {
             child: InkWell(
               key: ValueKey('search_entry_recent_${recent.title}'),
               borderRadius: BorderRadius.circular(AppRadius.md),
-              onTap: () => _submit(recent.title),
+              onTap: () => _submit(recent.query),
               child: Row(
                 children: [
                   Container(
@@ -466,7 +478,8 @@ class _SearchEntryScreenState extends State<SearchEntryScreen> {
       child: InkWell(
         key: ValueKey('search_entry_type_$label'),
         borderRadius: BorderRadius.circular(AppRadius.full),
-        onTap: () => _submit(label),
+        // « Commerce » matche le titre « Local commercial… » de la démo.
+        onTap: () => _submit(label == 'Commerce' ? 'commercial' : label),
         child: Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,

@@ -55,6 +55,9 @@ class UnsupportedVersionScreen extends StatelessWidget {
       ],
       secondaryLabel: 'Aide et appareils compatibles',
       secondaryKey: const ValueKey('unsupported_help'),
+      tertiaryLabel: 'Retour',
+      tertiaryKey: const ValueKey('unsupported_back'),
+      onTertiary: () => Navigator.of(context).pop(),
       onSecondary: () {
         Navigator.of(
           context,

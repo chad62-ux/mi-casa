@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/models/user_profile.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/circle_icon_button.dart';
+import '../../profile/presentation/public_profile_screen.dart';
 import '../data/agency_demo.dart';
 import 'invite_member_screen.dart';
 
@@ -16,8 +18,6 @@ class AgencyMembersScreen extends StatefulWidget {
 }
 
 class _AgencyMembersScreenState extends State<AgencyMembersScreen> {
-  late final List<AgencyMember> _members = List.of(demoAgencyMembers);
-
   void _openActions(AgencyMember member) {
     showModalBottomSheet<void>(
       context: context,
@@ -66,11 +66,15 @@ class _AgencyMembersScreenState extends State<AgencyMembersScreen> {
                   title: const Text('Voir le profil'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Profil de ${member.name} bientôt '
-                          'disponible',
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PublicProfileScreen(
+                          profile: UserProfile(
+                            fullName: member.name,
+                            city: member.city,
+                            agencyName: demoAgencyName,
+                            role: member.isAdmin ? 'admin' : 'agent',
+                          ),
                         ),
                       ),
                     );
@@ -162,7 +166,7 @@ class _AgencyMembersScreenState extends State<AgencyMembersScreen> {
       },
     );
     if (confirmed ?? false) {
-      setState(() => _members.remove(member));
+      setState(() => demoAgencyMembers.remove(member));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${member.name} a été retiré de l’agence')),
@@ -173,7 +177,7 @@ class _AgencyMembersScreenState extends State<AgencyMembersScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final active = _members.where((m) => !m.isPending).length;
+    final active = demoAgencyMembers.where((m) => !m.isPending).length;
 
     return Scaffold(
       body: Column(
@@ -238,7 +242,7 @@ class _AgencyMembersScreenState extends State<AgencyMembersScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    '$active agents actifs · ${_members.length - active} '
+                    '$active agents actifs · ${demoAgencyMembers.length - active} '
                     'invitation en attente',
                     style: AppTypography.labelSm.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -254,12 +258,12 @@ class _AgencyMembersScreenState extends State<AgencyMembersScreen> {
                     clipBehavior: Clip.antiAlias,
                     child: Column(
                       children: [
-                        for (var i = 0; i < _members.length; i++) ...[
+                        for (var i = 0; i < demoAgencyMembers.length; i++) ...[
                           if (i > 0)
                             Divider(height: 1, color: scheme.outlineVariant),
                           _MemberRow(
-                            member: _members[i],
-                            onMore: () => _openActions(_members[i]),
+                            member: demoAgencyMembers[i],
+                            onMore: () => _openActions(demoAgencyMembers[i]),
                           ),
                         ],
                       ],

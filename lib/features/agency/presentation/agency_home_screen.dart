@@ -12,11 +12,20 @@ import 'agency_verification_screen.dart';
 import 'edit_agency_screen.dart';
 
 /// Écran « Mon agence » (maquette Stitch).
-class AgencyHomeScreen extends StatelessWidget {
+class AgencyHomeScreen extends StatefulWidget {
   const AgencyHomeScreen({super.key});
 
+  @override
+  State<AgencyHomeScreen> createState() => _AgencyHomeScreenState();
+}
+
+class _AgencyHomeScreenState extends State<AgencyHomeScreen> {
   void _push(BuildContext context, Widget screen) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen)).then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -264,7 +273,7 @@ class AgencyHomeScreen extends StatelessWidget {
                           icon: Icons.group_outlined,
                           label: 'Membres',
                           trailing:
-                              '${demoAgencyMembers.where((m) => !m.isPending).length} agents actifs',
+                              '${demoAgencyMembers.where((m) => m.status == 'Actif').length} agents actifs',
                           onTap: () =>
                               _push(context, const AgencyMembersScreen()),
                         ),

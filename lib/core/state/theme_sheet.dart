@@ -185,7 +185,8 @@ class _ThemeSheetState extends State<_ThemeSheet> {
       child: InkWell(
         key: ValueKey('theme_${mode.name}'),
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: () => setState(() => _selected = mode),
+        // Options « Bientôt » non sélectionnables : pas de faux choix en démo.
+        onTap: comingSoon ? null : () => setState(() => _selected = mode),
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(

@@ -1,3 +1,5 @@
+import '../../../core/models/listing.dart';
+
 /// Brouillon d'annonce construit par l'assistant de publication.
 ///
 /// Les valeurs par défaut reproduisent l'annonce des maquettes Stitch
@@ -28,6 +30,46 @@ class ListingDraft {
              'assets/images/property_duplex.webp',
              'assets/images/property_office.webp',
            ];
+
+  /// Brouillon pré-rempli depuis une annonce existante (édition) :
+  /// transaction, catégorie du wizard, localisation, prix, surface,
+  /// pièces, meublé et description sont repris du [Listing].
+  factory ListingDraft.fromListing(Listing listing) {
+    return ListingDraft(
+      transaction: listing.forSale ? 'Vente' : 'Location',
+      category: switch (listing.kind) {
+        ListingKind.house || ListingKind.villa => 'Maison',
+        ListingKind.land => 'Terrain',
+        ListingKind.office => 'Bureau',
+        ListingKind.commercial => 'Commerce',
+        ListingKind.apartment => 'Appartement',
+      },
+      city: listing.city,
+      district: listing.neighborhood == 'Sablière'
+          ? 'La Sablière'
+          : listing.neighborhood,
+      price: listing.price,
+      area: listing.area ?? 0,
+      bedrooms: listing.bedrooms ?? 0,
+      bathrooms: listing.bathrooms ?? 0,
+      furnished: listing.furnished,
+      description: listing.description,
+      // La couverture de l'annonce en premier, complétée par les photos
+      // démo restantes (l'assistant en démarre toujours plusieurs).
+      photos: listing.imageAsset.isEmpty
+          ? null
+          : [
+              listing.imageAsset,
+              for (final asset in const [
+                'assets/images/property_villa.webp',
+                'assets/images/property_apartment.webp',
+                'assets/images/property_duplex.webp',
+                'assets/images/property_office.webp',
+              ])
+                if (asset != listing.imageAsset) asset,
+            ],
+    );
+  }
 
   String transaction;
   String category;

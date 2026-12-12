@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/persistence/demo_persistence.dart';
 import '../../../core/state/favorites_controller.dart';
 import '../../../core/state/theme_sheet.dart';
 import '../../../core/theme/app_colors.dart';
@@ -46,6 +47,16 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _locationEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    DemoPersistence.loadLocationEnabled().then((enabled) {
+      if (enabled != null && mounted) {
+        setState(() => _locationEnabled = enabled);
+      }
+    });
+  }
 
   Future<void> _confirmLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -230,8 +241,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onTap: () => _push(
                           context,
                           LocationPromptScreen(
-                            onEnabled: () =>
-                                setState(() => _locationEnabled = true),
+                            onEnabled: () {
+                              setState(() => _locationEnabled = true);
+                              DemoPersistence.saveLocationEnabled(
+                                _locationEnabled,
+                              );
+                            },
                           ),
                         ),
                       ),

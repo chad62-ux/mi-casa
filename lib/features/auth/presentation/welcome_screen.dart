@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_logo.dart';
+import '../../profile/presentation/legal_info_screen.dart';
 
 /// Écran d'accueil d'entrée (maquette Stitch : « Bienvenue »).
 class WelcomeScreen extends StatelessWidget {
@@ -170,14 +172,30 @@ class _LegalNotice extends StatelessWidget {
       color: Theme.of(context).colorScheme.primary,
     );
 
+    void pushLegal(int tab) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LegalInfoScreen(initialTab: tab),
+        ),
+      );
+    }
+
     return Text.rich(
       TextSpan(
         style: style,
         children: [
           const TextSpan(text: 'En continuant, vous acceptez nos '),
-          TextSpan(text: 'CGU', style: linkStyle),
+          TextSpan(
+            text: 'CGU',
+            style: linkStyle,
+            recognizer: TapGestureRecognizer()..onTap = () => pushLegal(0),
+          ),
           const TextSpan(text: ' et notre '),
-          TextSpan(text: 'Politique de confidentialité', style: linkStyle),
+          TextSpan(
+            text: 'Politique de confidentialité',
+            style: linkStyle,
+            recognizer: TapGestureRecognizer()..onTap = () => pushLegal(1),
+          ),
           const TextSpan(text: '.'),
         ],
       ),

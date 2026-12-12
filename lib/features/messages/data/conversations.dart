@@ -5,7 +5,7 @@ import '../../../core/theme/app_colors.dart';
 /// Aperçu d'une conversation, partagé entre la liste des messages et la
 /// recherche dans les messages.
 class ConversationPreview {
-  const ConversationPreview({
+  ConversationPreview({
     required this.id,
     required this.name,
     required this.initials,
@@ -22,13 +22,16 @@ class ConversationPreview {
   final String id;
   final String name;
   final String initials;
-  final String preview;
-  final String time;
+
+  /// Mutables en session démo : aperçu/heure mis à jour après envoi,
+  /// non-lus décrémentés à l'ouverture, suppression = retrait de la liste.
+  String preview;
+  String time;
   final String listingTitle;
   final String searchPreview;
   final String? avatarAsset;
   final bool verified;
-  final int unread;
+  int unread;
   final Color? avatarColor;
 }
 
@@ -36,8 +39,18 @@ class ConversationPreview {
 /// maquette Stitch « Badges non lus »).
 String unreadBadgeLabel(int count) => count > 99 ? '99+' : '$count';
 
+/// Identifiants des conversations de démonstration seedées ci-dessous
+/// (référence pour détecter les suppressions persistées).
+const demoConversationIds = [
+  'nadia',
+  'estuaire-immo',
+  'marc-nzoghe',
+  'clarisse-mba',
+];
+
 /// Conversations de démonstration en attendant Supabase/Realtime.
-const conversations = [
+/// Liste mutable de session (suppressions/lectures refletées dans l'UI).
+final conversations = <ConversationPreview>[
   ConversationPreview(
     id: 'nadia',
     name: 'Nadia Obiang',
@@ -85,3 +98,21 @@ const conversations = [
     avatarColor: AppColors.lightSurfaceVariant,
   ),
 ];
+
+/// État persistant des aperçus : conversations supprimées (seedées mais
+/// absentes de [conversations]) et aperçu/heure/non-lus de chacune.
+Map<String, dynamic> conversationsStateToJson() {
+  return {
+    'deleted': demoConversationIds
+        .where((id) => !conversations.any((c) => c.id == id))
+        .toList(),
+    'previews': {
+      for (final conversation in conversations)
+        conversation.id: {
+          'preview': conversation.preview,
+          'time': conversation.time,
+          'unread': conversation.unread,
+        },
+    },
+  };
+}

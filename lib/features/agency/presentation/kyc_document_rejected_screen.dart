@@ -14,7 +14,7 @@ class KycDocumentRejectedScreen extends StatelessWidget {
 
   void _replaceDocument(BuildContext context) {
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(true);
     messenger.showSnackBar(
       const SnackBar(content: Text('Scan remplacé — réexamen sous 24 h')),
     );

@@ -21,16 +21,17 @@ class AgencyMember {
   bool get isPending => status == 'Invitation en attente';
 }
 
-const demoAgencyName = 'Estuaire Immobilier';
+String demoAgencyName = 'Estuaire Immobilier';
 const demoAgencyInitials = 'EI';
-const demoAgencyDescription =
+String demoAgencyDescription =
     'Agence spécialisée dans la location et la vente de villas, appartements '
     'et bureaux à Libreville et Akanda.';
-const demoAgencyCity = 'Libreville, Gabon';
-const demoAgencyPhone = '+241 01 74 28 90';
-const demoAgencyEmail = 'contact@estuaire-immo.ga';
+String demoAgencyCity = 'Libreville, Gabon';
+String demoAgencyPhone = '+241 01 74 28 90';
+String demoAgencyEmail = 'contact@estuaire-immo.ga';
+String? demoAgencyLogoName;
 
-const demoAgencyMembers = [
+final demoAgencyMembers = [
   AgencyMember(
     name: 'Nadia Obiang',
     initials: 'NO',
@@ -73,7 +74,7 @@ class PendingInvitation {
   final String age;
 }
 
-const demoPendingInvitations = [
+final demoPendingInvitations = [
   PendingInvitation(
     contact: 'kevin.ondo@estuaire-immo.ga',
     role: 'Agent',

@@ -13,7 +13,7 @@ import 'profile_widgets.dart';
 ///
 /// Démonstration : l'envoi du SMS et la validation du code sont simulés.
 class ChangePhoneScreen extends StatefulWidget {
-  const ChangePhoneScreen({super.key, this.currentPhone = '+241 077 42 19 08'});
+  const ChangePhoneScreen({super.key, this.currentPhone = '+241 077 45 12 89'});
 
   final String currentPhone;
 
@@ -84,6 +84,12 @@ class _ChangePhoneScreenState extends State<ChangePhoneScreen> {
     if (_codeController.text.length != 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Saisissez le code à 6 chiffres')),
+      );
+      return;
+    }
+    if (_codeController.text == '000000') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Code incorrect — vérifiez le SMS reçu')),
       );
       return;
     }
@@ -362,7 +368,7 @@ class _ChangePhoneScreenState extends State<ChangePhoneScreen> {
         const SizedBox(height: AppSpacing.lg),
         FilledButton(
           key: const ValueKey('change_phone_done'),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).pop(_cleanPhone),
           child: const Text('Terminer'),
         ),
       ],

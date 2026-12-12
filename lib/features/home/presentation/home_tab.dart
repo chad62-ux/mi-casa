@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/models/listing.dart';
 import '../../../core/models/user_profile.dart';
 import '../../../core/state/favorites_controller.dart';
 import '../../../core/theme/app_colors.dart';
@@ -9,7 +10,8 @@ import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/circle_icon_button.dart';
 import '../../profile/presentation/notifications_inbox_screen.dart';
 import '../../search/data/demo_listings.dart';
-import '../../search/presentation/filters_screen.dart';
+import '../../search/domain/filter_criteria.dart';
+import '../../search/presentation/search_tab.dart';
 
 /// Données de démonstration en attendant le branchement Supabase.
 class PropertyPreview {
@@ -74,14 +76,58 @@ const recentProperties = [
   ),
 ];
 
+/// Catégorie sélectionnée dans la barre de filtres de l'accueil.
+enum _HomeCategory {
+  location('Location'),
+  vente('Vente'),
+  terrain('Terrain'),
+  bureau('Bureau'),
+  commerce('Commerce');
+
+  const _HomeCategory(this.label);
+
+  final String label;
+}
+
+/// Vrai si [listing] appartient à la catégorie d'accueil [category] :
+/// transaction pour Location/Vente (`forSale`), type de bien sinon.
+bool _matchesHomeCategory(_HomeCategory category, Listing listing) {
+  return switch (category) {
+    _HomeCategory.location => !listing.forSale,
+    _HomeCategory.vente => listing.forSale,
+    _HomeCategory.terrain => listing.kind == ListingKind.land,
+    _HomeCategory.bureau => listing.kind == ListingKind.office,
+    _HomeCategory.commerce => listing.kind == ListingKind.commercial,
+  };
+}
+
+/// Projette une annonce de démonstration sur l'aperçu affiché à l'accueil.
+PropertyPreview _previewFromListing(Listing listing) {
+  final detail = listing.area != null
+      ? '${listing.area} m²'
+      : listing.bedrooms != null
+      ? '${listing.bedrooms} ch.'
+      : '';
+  return PropertyPreview(
+    id: listing.id,
+    title: listing.title,
+    location: listing.fullLocation,
+    detail: detail,
+    price: listing.forSale ? listing.priceLabel : listing.monthlyPriceLabel,
+    imageAsset: listing.imageAsset,
+    verified: listing.badge != ListingBadge.none,
+  );
+}
+
 /// Onglet Accueil (maquette Stitch : « Accueil »).
-class HomeTab extends StatelessWidget {
+class HomeTab extends StatefulWidget {
   const HomeTab({
     super.key,
     this.profile = UserProfile.demo,
     this.onSeeAll,
     this.onOpenProperty,
     this.onCityTap,
+    this.onAvatarTap,
     required this.favorites,
   });
 
@@ -96,15 +142,103 @@ class HomeTab extends StatelessWidget {
   /// Ouvre la sélection de ville depuis la pastille de la barre supérieure.
   final VoidCallback? onCityTap;
 
+  /// Tap sur l'avatar : ouvre l'onglet Profil.
+  final VoidCallback? onAvatarTap;
+
   final FavoritesController favorites;
+
+  @override
+  State<HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<HomeTab> {
+  _HomeCategory _category = _HomeCategory.location;
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const NotificationsInboxScreen()),
+    );
+    // Rafraîchit le badge après lecture éventuelle dans le centre.
+    if (mounted) setState(() {});
+  }
+
+  /// « Voir tout » : conserve la catégorie active (recherche pré-filtrée),
+  /// sauf en Location par défaut où l'on bascule sur l'onglet Recherche.
+  void _openSearchAll() {
+    final filters = switch (_category) {
+      _HomeCategory.location => null,
+      _HomeCategory.vente => FilterCriteria(
+        transaction: 'Vente',
+        types: const {},
+        city: '',
+        neighborhoods: const {},
+      ),
+      _HomeCategory.terrain => FilterCriteria(
+        transaction: 'Vente',
+        types: const {'Terrain'},
+        city: '',
+        neighborhoods: const {},
+      ),
+      _HomeCategory.bureau => FilterCriteria(
+        transaction: 'Location',
+        types: const {'Bureau'},
+        city: '',
+        neighborhoods: const {},
+      ),
+      _HomeCategory.commerce => FilterCriteria(
+        transaction: 'Location',
+        types: const {'Commerce'},
+        city: '',
+        neighborhoods: const {},
+      ),
+    };
+    if (filters == null) {
+      widget.onSeeAll?.call();
+      return;
+    }
+    final favorites = widget.favorites;
+    final onOpen = widget.onOpenProperty;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          body: SearchTab(
+            favorites: favorites,
+            initialFilters: filters,
+            onOpenListing: onOpen == null
+                ? null
+                : (listing) => onOpen(_previewFromListing(listing)),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final onSeeAll = widget.onSeeAll;
+    final onOpenProperty = widget.onOpenProperty;
+    final favorites = widget.favorites;
+    final filteredListings = demoListings
+        .where((listing) => _matchesHomeCategory(_category, listing))
+        .toList();
+    final featured = filteredListings
+        .where((listing) => listing.badge == ListingBadge.premium)
+        .map(_previewFromListing)
+        .toList();
+    final recent = filteredListings
+        .where((listing) => listing.badge != ListingBadge.premium)
+        .map(_previewFromListing)
+        .toList();
 
     return Column(
       children: [
-        _TopBar(profile: profile, onCityTap: onCityTap),
+        _TopBar(
+          profile: widget.profile,
+          onCityTap: widget.onCityTap,
+          onAvatarTap: widget.onAvatarTap,
+          onNotifications: _openNotifications,
+        ),
         Expanded(
           child: RefreshIndicator(
             key: const ValueKey('home_refresh'),
@@ -124,71 +258,82 @@ class HomeTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: AppSpacing.md),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppSpacing.pageMargin,
-                    ),
-                    child: _SearchBar(),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  const _CategoryChips(),
-                  const SizedBox(height: AppSpacing.lg),
-                  _SectionHeader(
-                    title: 'À la une',
-                    actionLabel: 'Voir tout',
-                    onAction: onSeeAll,
-                    actionKey: const ValueKey('home_see_all_featured'),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  SizedBox(
-                    height: 280,
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.pageMargin,
-                      ),
-                      scrollDirection: Axis.horizontal,
-                      itemCount: featuredProperties.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(width: AppSpacing.md),
-                      itemBuilder: (context, i) => _FeaturedCard(
-                        key: ValueKey('home_featured_$i'),
-                        property: featuredProperties[i],
-                        favorites: favorites,
-                        favoriteKey: ValueKey('home_favorite_$i'),
-                        onTap: onOpenProperty == null
-                            ? null
-                            : () => onOpenProperty!(featuredProperties[i]),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  _SectionHeader(
-                    title: 'Récentes',
-                    actionLabel: 'Tout voir',
-                    onAction: onSeeAll,
-                    actionKey: const ValueKey('home_see_all_recent'),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.pageMargin,
                     ),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < recentProperties.length; i++) ...[
-                          _CompactPropertyCard(
-                            key: ValueKey('home_recent_$i'),
-                            property: recentProperties[i],
-                            favorites: favorites,
-                            onTap: onOpenProperty == null
-                                ? null
-                                : () => onOpenProperty!(recentProperties[i]),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
-                      ],
+                    child: _SearchBar(
+                      onSearchTap: onSeeAll,
+                      onFilterTap: onSeeAll,
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  _CategoryChips(
+                    selected: _category,
+                    onSelected: (category) =>
+                        setState(() => _category = category),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (featured.isNotEmpty) ...[
+                    _SectionHeader(
+                      title: 'À la une',
+                      actionLabel: 'Voir tout',
+                      onAction: _openSearchAll,
+                      actionKey: const ValueKey('home_see_all_featured'),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    SizedBox(
+                      height: 280,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.pageMargin,
+                        ),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: featured.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(width: AppSpacing.md),
+                        itemBuilder: (context, i) => _FeaturedCard(
+                          key: ValueKey('home_featured_$i'),
+                          property: featured[i],
+                          favorites: favorites,
+                          favoriteKey: ValueKey('home_favorite_$i'),
+                          onTap: onOpenProperty == null
+                              ? null
+                              : () => onOpenProperty(featured[i]),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.lg),
+                  if (recent.isNotEmpty) ...[
+                    _SectionHeader(
+                      title: 'Récentes',
+                      actionLabel: 'Tout voir',
+                      onAction: _openSearchAll,
+                      actionKey: const ValueKey('home_see_all_recent'),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.pageMargin,
+                      ),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < recent.length; i++) ...[
+                            _CompactPropertyCard(
+                              key: ValueKey('home_recent_$i'),
+                              property: recent[i],
+                              favorites: favorites,
+                              onTap: onOpenProperty == null
+                                  ? null
+                                  : () => onOpenProperty(recent[i]),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -202,11 +347,11 @@ class HomeTab extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.pageMargin,
                     ),
-                    child: _PopularCitiesGrid(),
+                    child: _PopularCitiesGrid(onCityTap: widget.onCityTap),
                   ),
                 ],
               ),
@@ -219,10 +364,17 @@ class HomeTab extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.profile, this.onCityTap});
+  const _TopBar({
+    required this.profile,
+    this.onCityTap,
+    this.onAvatarTap,
+    this.onNotifications,
+  });
 
   final UserProfile profile;
   final VoidCallback? onCityTap;
+  final VoidCallback? onAvatarTap;
+  final VoidCallback? onNotifications;
 
   @override
   Widget build(BuildContext context) {
@@ -280,27 +432,28 @@ class _TopBar extends StatelessWidget {
           _RoundIconButton(
             key: const ValueKey('home_notifications'),
             icon: Icons.notifications_outlined,
-            tooltip: 'Notifications (3 non lues)',
-            badge: '3',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const NotificationsInboxScreen(),
-                ),
-              );
-            },
+            tooltip: 'Notifications ($demoNotifUnreadCount non lues)',
+            badge: demoNotifUnreadCount > 0
+                ? demoNotifUnreadCount.toString()
+                : null,
+            onPressed: onNotifications ?? () {},
           ),
           const SizedBox(width: AppSpacing.sm),
-          Semantics(
-            label: 'Profil de ${profile.fullName}',
-            button: true,
-            child: CircleAvatar(
-              key: const ValueKey('home_avatar'),
-              radius: 20,
-              backgroundColor: scheme.primary,
-              child: Text(
-                profile.initials,
-                style: AppTypography.labelMd.copyWith(color: scheme.onPrimary),
+          InkWell(
+            onTap: onAvatarTap,
+            customBorder: const CircleBorder(),
+            child: Semantics(
+              label: 'Profil de ${profile.fullName}',
+              child: CircleAvatar(
+                key: const ValueKey('home_avatar'),
+                radius: 20,
+                backgroundColor: scheme.primary,
+                child: Text(
+                  profile.initials,
+                  style: AppTypography.labelMd.copyWith(
+                    color: scheme.onPrimary,
+                  ),
+                ),
               ),
             ),
           ),
@@ -373,7 +526,13 @@ class _RoundIconButton extends StatelessWidget {
 }
 
 class _SearchBar extends StatelessWidget {
-  const _SearchBar();
+  const _SearchBar({this.onSearchTap, this.onFilterTap});
+
+  /// Tap sur le champ : ouvre l'onglet Recherche (saisie réelle là-bas).
+  final VoidCallback? onSearchTap;
+
+  /// Tap sur le bouton filtres : ouvre l'onglet Recherche (filtres réels).
+  final VoidCallback? onFilterTap;
 
   @override
   Widget build(BuildContext context) {
@@ -393,6 +552,8 @@ class _SearchBar extends StatelessWidget {
           Expanded(
             child: TextField(
               key: const ValueKey('home_search'),
+              readOnly: true,
+              onTap: onSearchTap,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Quartier, type de bien, budget...',
@@ -414,13 +575,7 @@ class _SearchBar extends StatelessWidget {
             child: InkWell(
               key: const ValueKey('home_filter'),
               borderRadius: BorderRadius.circular(AppRadius.md),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const FiltersScreen(),
-                  ),
-                );
-              },
+              onTap: onFilterTap,
               child: SizedBox(
                 width: 36,
                 height: 36,
@@ -434,43 +589,34 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-class _CategoryChips extends StatefulWidget {
-  const _CategoryChips();
+class _CategoryChips extends StatelessWidget {
+  const _CategoryChips({required this.selected, required this.onSelected});
 
-  @override
-  State<_CategoryChips> createState() => _CategoryChipsState();
-}
-
-class _CategoryChipsState extends State<_CategoryChips> {
-  static const _categories = [
-    'Location',
-    'Vente',
-    'Terrain',
-    'Bureau',
-    'Commerce',
-  ];
-  int _selected = 0;
+  final _HomeCategory selected;
+  final ValueChanged<_HomeCategory> onSelected;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final categories = _HomeCategory.values;
 
     return SizedBox(
       height: 40,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageMargin),
         scrollDirection: Axis.horizontal,
-        itemCount: _categories.length,
+        itemCount: categories.length,
         separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
         itemBuilder: (context, i) {
-          final selected = i == _selected;
+          final category = categories[i];
+          final isSelected = category == selected;
           return Semantics(
-            selected: selected,
+            selected: isSelected,
             button: true,
             child: InkWell(
-              key: ValueKey('home_category_${_categories[i]}'),
+              key: ValueKey('home_category_${category.label}'),
               borderRadius: BorderRadius.circular(AppRadius.full),
-              onTap: () => setState(() => _selected = i),
+              onTap: () => onSelected(category),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 padding: const EdgeInsets.symmetric(
@@ -478,16 +624,16 @@ class _CategoryChipsState extends State<_CategoryChips> {
                   vertical: AppSpacing.sm,
                 ),
                 decoration: BoxDecoration(
-                  color: selected ? scheme.primary : AppColors.surfaceWhite,
+                  color: isSelected ? scheme.primary : AppColors.surfaceWhite,
                   borderRadius: BorderRadius.circular(AppRadius.full),
                   border: Border.all(
-                    color: selected ? scheme.primary : scheme.outlineVariant,
+                    color: isSelected ? scheme.primary : scheme.outlineVariant,
                   ),
                 ),
                 child: Text(
-                  _categories[i],
+                  category.label,
                   style: AppTypography.labelMd.copyWith(
-                    color: selected ? scheme.onPrimary : scheme.onSurface,
+                    color: isSelected ? scheme.onPrimary : scheme.onSurface,
                   ),
                 ),
               ),
@@ -834,7 +980,11 @@ String _cityCountLabel(String city) {
 }
 
 class _PopularCitiesGrid extends StatelessWidget {
-  const _PopularCitiesGrid();
+  const _PopularCitiesGrid({this.onCityTap});
+
+  /// Tap sur une tuile : ouvre le sélecteur de ville (même action que la
+  /// pastille de la barre supérieure).
+  final VoidCallback? onCityTap;
 
   @override
   Widget build(BuildContext context) {
@@ -873,65 +1023,68 @@ class _PopularCitiesGrid extends StatelessWidget {
               : null,
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (imageAsset != null) ...[
-              _PropertyImage(
-                asset: imageAsset,
-                cacheWidth: 480,
-                fallbackIconSize: 32,
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      AppColors.deepGreen.withValues(alpha: 0.25),
-                      AppColors.deepGreen.withValues(alpha: 0.92),
-                    ],
-                  ),
+        child: InkWell(
+          onTap: onCityTap,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (imageAsset != null) ...[
+                _PropertyImage(
+                  asset: imageAsset,
+                  cacheWidth: 480,
+                  fallbackIconSize: 32,
                 ),
-              ),
-            ] else ...[
-              Positioned(
-                right: -14,
-                bottom: -14,
-                child: Icon(
-                  icon,
-                  size: 88,
-                  color: textColor.withValues(alpha: 0.16),
-                ),
-              ),
-              Positioned(
-                top: AppSpacing.md,
-                left: AppSpacing.md,
-                child: Icon(icon, size: 20, color: textColor),
-              ),
-            ],
-            Positioned(
-              left: AppSpacing.md,
-              right: AppSpacing.md,
-              bottom: AppSpacing.md,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    city,
-                    style: AppTypography.labelLg.copyWith(color: textColor),
-                  ),
-                  Text(
-                    count,
-                    style: AppTypography.labelSm.copyWith(
-                      color: textColor.withValues(alpha: 0.9),
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        AppColors.deepGreen.withValues(alpha: 0.25),
+                        AppColors.deepGreen.withValues(alpha: 0.92),
+                      ],
                     ),
                   ),
-                ],
+                ),
+              ] else ...[
+                Positioned(
+                  right: -14,
+                  bottom: -14,
+                  child: Icon(
+                    icon,
+                    size: 88,
+                    color: textColor.withValues(alpha: 0.16),
+                  ),
+                ),
+                Positioned(
+                  top: AppSpacing.md,
+                  left: AppSpacing.md,
+                  child: Icon(icon, size: 20, color: textColor),
+                ),
+              ],
+              Positioned(
+                left: AppSpacing.md,
+                right: AppSpacing.md,
+                bottom: AppSpacing.md,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      city,
+                      style: AppTypography.labelLg.copyWith(color: textColor),
+                    ),
+                    Text(
+                      count,
+                      style: AppTypography.labelSm.copyWith(
+                        color: textColor.withValues(alpha: 0.9),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -974,9 +1127,9 @@ class _PopularCitiesGrid extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: cityTile(
-                keyName: 'oyem',
-                city: 'Oyem',
-                count: _cityCountLabel('Oyem'),
+                keyName: 'lambarene',
+                city: 'Lambaréné',
+                count: _cityCountLabel('Lambaréné'),
                 icon: Icons.holiday_village,
                 background: AppColors.accentGoldSoft,
                 foreground: AppColors.onAccentGold,

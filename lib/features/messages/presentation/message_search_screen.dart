@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/circle_icon_button.dart';
+import '../../search/domain/filter_criteria.dart';
 import '../data/conversations.dart';
 import 'discussion_screen.dart';
 
@@ -17,7 +18,7 @@ class MessageSearchScreen extends StatefulWidget {
 }
 
 class _MessageSearchScreenState extends State<MessageSearchScreen> {
-  final _controller = TextEditingController(text: 'Sablière');
+  final _controller = TextEditingController();
   bool _unreadOnly = false;
 
   @override
@@ -29,14 +30,14 @@ class _MessageSearchScreenState extends State<MessageSearchScreen> {
   String get _query => _controller.text.trim();
 
   List<ConversationPreview> get _results {
-    final needle = _query.toLowerCase();
+    final needle = normalizeSearchText(_query);
     return conversations.where((conversation) {
       if (_unreadOnly && conversation.unread == 0) return false;
       if (needle.isEmpty) return true;
-      final haystack =
-          '${conversation.name} ${conversation.listingTitle} '
-                  '${conversation.searchPreview}'
-              .toLowerCase();
+      final haystack = normalizeSearchText(
+        '${conversation.name} ${conversation.listingTitle} '
+        '${conversation.searchPreview}',
+      );
       return haystack.contains(needle);
     }).toList();
   }

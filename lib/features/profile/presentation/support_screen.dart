@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -13,6 +14,16 @@ const _subjects = [
   'Autre demande',
 ];
 
+/// Taille lisible d'une pièce jointe : « X,X Mo » au-delà de 1 Mio,
+/// sinon « X Ko » (arrondi).
+String _formatAttachmentSize(int bytes) {
+  if (bytes >= 1024 * 1024) {
+    final mo = (bytes / (1024 * 1024)).toStringAsFixed(1).replaceAll('.', ',');
+    return '$mo Mo';
+  }
+  return '${(bytes / 1024).round()} Ko';
+}
+
 /// Écran « Contacter le support » (maquette Stitch).
 class SupportScreen extends StatefulWidget {
   const SupportScreen({super.key});
@@ -25,7 +36,8 @@ class _SupportScreenState extends State<SupportScreen> {
   final _messageController = TextEditingController();
   final _emailController = TextEditingController();
   String _subject = _subjects.first;
-  bool _attachment = false;
+  String? _attachmentName;
+  int? _attachmentSize;
   bool _sending = false;
   bool _sent = false;
 
@@ -34,6 +46,31 @@ class _SupportScreenState extends State<SupportScreen> {
     _messageController.dispose();
     _emailController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAttachment() async {
+    String? name;
+    int? size;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1080,
+        imageQuality: 85,
+      );
+      if (picked != null) {
+        final bytes = await picked.readAsBytes();
+        name = picked.name;
+        size = bytes.length;
+      }
+    } catch (_) {
+      // Annulation ou erreur du sélecteur : aucun changement.
+      return;
+    }
+    if (!mounted || name == null || size == null) return;
+    setState(() {
+      _attachmentName = name;
+      _attachmentSize = size;
+    });
   }
 
   Future<void> _send() async {
@@ -61,7 +98,8 @@ class _SupportScreenState extends State<SupportScreen> {
   void _reset() {
     setState(() {
       _sent = false;
-      _attachment = false;
+      _attachmentName = null;
+      _attachmentSize = null;
       _subject = _subjects.first;
       _messageController.clear();
       _emailController.clear();
@@ -71,6 +109,9 @@ class _SupportScreenState extends State<SupportScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final attachmentName = _attachmentName;
+    final attachmentSize = _attachmentSize;
+    final hasAttachment = attachmentName != null && attachmentSize != null;
 
     return Scaffold(
       body: Column(
@@ -155,7 +196,7 @@ class _SupportScreenState extends State<SupportScreen> {
                           child: InkWell(
                             key: const ValueKey('support_attach'),
                             borderRadius: BorderRadius.circular(AppRadius.lg),
-                            onTap: () => setState(() => _attachment = true),
+                            onTap: _pickAttachment,
                             child: Container(
                               padding: const EdgeInsets.all(AppSpacing.md),
                               decoration: BoxDecoration(
@@ -169,7 +210,7 @@ class _SupportScreenState extends State<SupportScreen> {
                               child: Row(
                                 children: [
                                   Icon(
-                                    _attachment
+                                    hasAttachment
                                         ? Icons.check_circle_outline
                                         : Icons.add_photo_alternate_outlined,
                                     size: 22,
@@ -182,8 +223,9 @@ class _SupportScreenState extends State<SupportScreen> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          _attachment
-                                              ? 'capture_ecran.png · 1,2 Mo'
+                                          hasAttachment
+                                              ? '$attachmentName · '
+                                                    '${_formatAttachmentSize(attachmentSize)}'
                                               : 'Ajouter une capture d’écran',
                                           style: AppTypography.labelMd.copyWith(
                                             color: scheme.onSurface,
@@ -191,7 +233,7 @@ class _SupportScreenState extends State<SupportScreen> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          _attachment
+                                          hasAttachment
                                               ? 'Capture jointe à la demande'
                                               : 'Formats acceptés : PNG, JPG · '
                                                     'Max 5 Mo',
@@ -202,14 +244,16 @@ class _SupportScreenState extends State<SupportScreen> {
                                       ],
                                     ),
                                   ),
-                                  if (_attachment)
+                                  if (hasAttachment)
                                     IconButton(
                                       key: const ValueKey(
                                         'support_attach_remove',
                                       ),
                                       tooltip: 'Retirer la capture',
-                                      onPressed: () =>
-                                          setState(() => _attachment = false),
+                                      onPressed: () => setState(() {
+                                        _attachmentName = null;
+                                        _attachmentSize = null;
+                                      }),
                                       icon: const Icon(Icons.close, size: 18),
                                     ),
                                 ],

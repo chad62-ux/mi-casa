@@ -7,8 +7,8 @@ import 'profile_widgets.dart';
 
 enum _ReportFilter { all, pending, handled }
 
-class _Report {
-  const _Report({
+class ReportItem {
+  const ReportItem({
     required this.type,
     required this.subject,
     required this.reason,
@@ -29,8 +29,8 @@ class _Report {
   bool get pending => status == 'En cours';
 }
 
-const _reports = [
-  _Report(
+final List<ReportItem> demoReports = [
+  ReportItem(
     type: 'Annonce',
     subject: 'Villa à Glass',
     reason: 'Photos trompeuses ou ne correspondant pas au bien',
@@ -39,7 +39,7 @@ const _reports = [
     status: 'En cours',
     icon: Icons.home_work_outlined,
   ),
-  _Report(
+  ReportItem(
     type: 'Message',
     subject: 'Jean-Marc K.',
     reason: 'Sollicitation financière suspecte',
@@ -48,7 +48,7 @@ const _reports = [
     status: 'Traité',
     icon: Icons.chat_bubble_outline,
   ),
-  _Report(
+  ReportItem(
     type: 'Annonce',
     subject: 'Studio Akanda',
     reason: 'Bien déjà loué ou indisponible',
@@ -70,8 +70,8 @@ class MyReportsScreen extends StatefulWidget {
 class _MyReportsScreenState extends State<MyReportsScreen> {
   _ReportFilter _filter = _ReportFilter.all;
 
-  List<_Report> get _visible => [
-    for (final report in _reports)
+  List<ReportItem> get _visible => [
+    for (final report in demoReports)
       if (switch (_filter) {
         _ReportFilter.all => true,
         _ReportFilter.pending => report.pending,
@@ -224,7 +224,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
 class _ReportCard extends StatelessWidget {
   const _ReportCard({required this.report});
 
-  final _Report report;
+  final ReportItem report;
 
   @override
   Widget build(BuildContext context) {

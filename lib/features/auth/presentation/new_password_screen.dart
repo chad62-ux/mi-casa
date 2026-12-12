@@ -17,8 +17,8 @@ class NewPasswordScreen extends StatefulWidget {
 }
 
 class _NewPasswordScreenState extends State<NewPasswordScreen> {
-  final _newController = TextEditingController(text: 'Gabon2026!');
-  final _confirmController = TextEditingController(text: 'Gabon2026!');
+  final _newController = TextEditingController();
+  final _confirmController = TextEditingController();
 
   @override
   void initState() {
@@ -393,9 +393,7 @@ class PasswordChangedScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'Votre nouveau mot de passe est bien enregistré. '
-                        'Par sécurité, toutes vos autres sessions actives '
-                        'ont été déconnectées.',
+                        'Votre nouveau mot de passe est bien enregistré.',
                         textAlign: TextAlign.center,
                         style: AppTypography.bodyMd.copyWith(
                           color: scheme.onSurfaceVariant,

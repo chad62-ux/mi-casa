@@ -1,9 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/persistence/demo_persistence.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import 'profile_widgets.dart';
+
+/// Noms des utilisateurs bloqués (seed démo, restaurés depuis la
+/// persistance locale à l'ouverture de l'écran). Liste globale mutable
+/// partagée avec le dialogue de blocage des discussions.
+final List<String> demoBlockedUsers = [
+  'Patrick Ondo',
+  'Sylvie Nguema',
+  'Agence Horizon',
+];
 
 class _BlockedUser {
   const _BlockedUser({
@@ -54,10 +64,50 @@ class BlockedUsersScreen extends StatefulWidget {
 }
 
 class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
-  final List<_BlockedUser> _blocked = [..._initialBlocked];
+  /// Liste affichée dérivée de [demoBlockedUsers] (globale) : les noms
+  /// seedés retrouvent leurs métadonnées d'origine, tout autre nom
+  /// bloqué depuis une discussion reçoit des métadonnées génériques.
+  List<_BlockedUser> get _blocked {
+    return demoBlockedUsers.map((name) {
+      for (final user in _initialBlocked) {
+        if (user.name == name) return user;
+      }
+      final parts = name
+          .trim()
+          .split(RegExp(r'\s+'))
+          .where((part) => part.isNotEmpty)
+          .take(2)
+          .toList();
+      final initials = parts.isEmpty
+          ? '?'
+          : parts.map((part) => part[0].toUpperCase()).join();
+      return _BlockedUser(
+        initials: initials,
+        name: name,
+        dateLabel: 'Bloqué(e) récemment',
+        avatarColor: AppColors.lightPrimaryContainer,
+        avatarTextColor: AppColors.deepGreen,
+      );
+    }).toList();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    DemoPersistence.loadBlocked().then((saved) {
+      if (saved != null && mounted) {
+        setState(() {
+          demoBlockedUsers
+            ..clear()
+            ..addAll(saved);
+        });
+      }
+    });
+  }
 
   void _unblock(_BlockedUser user) {
-    setState(() => _blocked.remove(user));
+    setState(() => demoBlockedUsers.remove(user.name));
+    DemoPersistence.saveBlocked(demoBlockedUsers);
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('${user.name} débloqué(e)')));

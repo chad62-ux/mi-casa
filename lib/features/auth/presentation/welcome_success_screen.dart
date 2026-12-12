@@ -7,12 +7,14 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_logo.dart';
+import '../../publishing/presentation/publish_listing_screen.dart';
 
 /// Écran de succès post-inscription (maquette Stitch :
 /// « Bienvenue sur MI CASA — Succès »).
 ///
 /// Affiché après la configuration du profil, avant l'accueil.
-/// Les deux actions mènent à l'accueil avec le profil saisi.
+/// « Explorer les annonces » mène à l'accueil avec le profil saisi ;
+/// « Publier une annonce » ouvre l'assistant de publication.
 class WelcomeSuccessScreen extends StatelessWidget {
   const WelcomeSuccessScreen({super.key, required this.profile});
 
@@ -118,7 +120,13 @@ class WelcomeSuccessScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(
                 key: const ValueKey('welcome_success_publish'),
-                onPressed: () => _goHome(context),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PublishListingScreen(),
+                    ),
+                  );
+                },
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
                 ),

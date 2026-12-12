@@ -14,7 +14,11 @@ import 'filters_screen.dart';
 /// Fond cartographique plein écran, pastilles de prix synchronisées avec le
 /// carrousel bas et bouton de recentrage.
 class MapListingsScreen extends StatefulWidget {
-  const MapListingsScreen({super.key, this.onOpenListing, this.initialCriteria});
+  const MapListingsScreen({
+    super.key,
+    this.onOpenListing,
+    this.initialCriteria,
+  });
 
   final ValueChanged<Listing>? onOpenListing;
 
@@ -28,7 +32,7 @@ class MapListingsScreen extends StatefulWidget {
 class _MapListingsScreenState extends State<MapListingsScreen> {
   final _carouselController = ScrollController();
   int _selected = 0;
-  int _filterCount = 2;
+  int _filterCount = 0;
   FilterCriteria? _criteria;
 
   @override
@@ -36,16 +40,23 @@ class _MapListingsScreenState extends State<MapListingsScreen> {
     super.initState();
     _criteria = widget.initialCriteria;
     if (_criteria != null) {
-      _filterCount = _criteria!.neighborhoods.length;
+      _filterCount = activeFilterCount(_criteria!);
     }
   }
 
-  static const _pinLabels = [
-    '1,45M FCFA',
-    '680k FCFA',
-    '520k FCFA',
-    '950k FCFA',
-  ];
+  /// Libellé compact dérivé du prix réel du bien (plus de plafond à 4 pins).
+  static String _pinLabel(Listing listing) {
+    final price = listing.price;
+    if (price >= 1000000) {
+      final millions = price / 1000000;
+      final text = millions == millions.roundToDouble()
+          ? millions.toInt().toString()
+          : millions.toStringAsFixed(2).replaceAll('.', ',');
+      return '${text}M FCFA';
+    }
+    return '${(price / 1000).round()}k FCFA';
+  }
+
   static const List<({double? left, double? right, double top})> _pinPositions =
       [
         (left: 48.0, right: null, top: 150.0),
@@ -73,17 +84,15 @@ class _MapListingsScreenState extends State<MapListingsScreen> {
   }
 
   Future<void> _openFilters() async {
-    final criteria = await Navigator.of(
-      context,
-    ).push<FilterCriteria>(
+    final criteria = await Navigator.of(context).push<FilterCriteria>(
       MaterialPageRoute<FilterCriteria>(
-        builder: (_) => const FiltersScreen(),
+        builder: (_) => FiltersScreen(initialCriteria: _criteria),
       ),
     );
     if (!mounted || criteria == null) return;
     setState(() {
       _criteria = criteria;
-      _filterCount = criteria.neighborhoods.length;
+      _filterCount = activeFilterCount(criteria);
       _selected = 0;
     });
   }
@@ -143,12 +152,20 @@ class _MapListingsScreenState extends State<MapListingsScreen> {
           ),
           for (var i = 0; i < _listings.length; i++)
             Positioned(
-              left: _pinPositions[i].left,
-              right: _pinPositions[i].right,
-              top: _pinPositions[i].top,
+              left: _pinPositions[i % _pinPositions.length].left == null
+                  ? null
+                  : _pinPositions[i % _pinPositions.length].left! +
+                        (i ~/ _pinPositions.length) * 26.0,
+              right: _pinPositions[i % _pinPositions.length].right == null
+                  ? null
+                  : _pinPositions[i % _pinPositions.length].right! +
+                        (i ~/ _pinPositions.length) * 26.0,
+              top:
+                  _pinPositions[i % _pinPositions.length].top +
+                  (i ~/ _pinPositions.length) * 64.0,
               child: _PricePin(
                 key: ValueKey('map_pin_${_listings[i].id}'),
-                label: _pinLabels[i],
+                label: _pinLabel(_listings[i]),
                 active: i == _selected,
                 onTap: () => _selectPin(i),
               ),
@@ -410,7 +427,7 @@ class _BottomSheet extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
-                    'Libreville',
+                    listings.isEmpty ? 'Libreville' : listings.first.city,
                     style: AppTypography.labelSm.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -480,7 +497,7 @@ class _BottomSheet extends StatelessWidget {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      listing.monthlyPriceLabel,
+                                      listing.displayPriceLabel,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: AppTypography.labelLg.copyWith(

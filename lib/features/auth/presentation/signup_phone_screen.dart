@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -9,11 +10,15 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/auth_page_header.dart';
+import '../../profile/presentation/legal_info_screen.dart';
 import '../domain/otp_args.dart';
 
 /// Inscription par téléphone (maquette Stitch : « Inscription par téléphone »).
 class SignupPhoneScreen extends StatefulWidget {
-  const SignupPhoneScreen({super.key});
+  const SignupPhoneScreen({super.key, this.role});
+
+  /// Rôle choisi sur l'écran de choix du profil (client/agent/agency).
+  final String? role;
 
   @override
   State<SignupPhoneScreen> createState() => _SignupPhoneScreenState();
@@ -55,7 +60,7 @@ class _SignupPhoneScreenState extends State<SignupPhoneScreen> {
     final phone = '$_countryCode ${_phoneController.text.trim()}';
     context.push(
       AppRoutes.otp,
-      extra: OtpArgs(phoneNumber: phone, isSignup: true),
+      extra: OtpArgs(phoneNumber: phone, isSignup: true, role: widget.role),
     );
   }
 
@@ -260,6 +265,14 @@ class _ConsentCard extends StatelessWidget {
       decoration: TextDecoration.underline,
     );
 
+    void pushLegal(int tab) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LegalInfoScreen(initialTab: tab),
+        ),
+      );
+    }
+
     return InkWell(
       key: const ValueKey('signup_consent'),
       onTap: () => onChanged(!accepted),
@@ -294,11 +307,15 @@ class _ConsentCard extends StatelessWidget {
                     TextSpan(
                       text: 'Conditions Générales d’Utilisation (CGU)',
                       style: linkStyle,
+                      recognizer: TapGestureRecognizer()
+                        ..onTap = () => pushLegal(0),
                     ),
                     const TextSpan(text: ' et la '),
                     TextSpan(
                       text: 'Politique de confidentialité',
                       style: linkStyle,
+                      recognizer: TapGestureRecognizer()
+                        ..onTap = () => pushLegal(1),
                     ),
                     const TextSpan(text: ' de MI CASA.'),
                   ],

@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/circle_icon_button.dart';
+import '../data/agency_demo.dart';
 import 'agency_verification_screen.dart';
 
 const _cities = [
@@ -29,7 +33,10 @@ class _CreateAgencyScreenState extends State<CreateAgencyScreen> {
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   String _city = 'Libreville';
-  bool _logoAdded = false;
+  Uint8List? _logoBytes;
+  String? _logoName;
+
+  bool get _logoAdded => _logoName != null;
 
   @override
   void dispose() {
@@ -39,6 +46,25 @@ class _CreateAgencyScreenState extends State<CreateAgencyScreen> {
     super.dispose();
   }
 
+  Future<void> _pickLogo() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _logoBytes = bytes;
+        _logoName = picked.name;
+      });
+    } catch (_) {
+      return;
+    }
+  }
+
   void _create() {
     if (_nameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -46,6 +72,26 @@ class _CreateAgencyScreenState extends State<CreateAgencyScreen> {
       );
       return;
     }
+    if (!_emailController.text.trim().contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Renseignez une adresse e-mail valide')),
+      );
+      return;
+    }
+    final phoneDigits = RegExp(r'\d').allMatches(_phoneController.text).length;
+    if (phoneDigits < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Renseignez un numéro de téléphone valide'),
+        ),
+      );
+      return;
+    }
+    demoAgencyName = _nameController.text.trim();
+    demoAgencyCity = _city;
+    demoAgencyPhone = _phoneController.text.trim();
+    demoAgencyEmail = _emailController.text.trim();
+    demoAgencyLogoName = _logoName;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => const AgencyVerificationScreen()),
     );
@@ -108,10 +154,11 @@ class _CreateAgencyScreenState extends State<CreateAgencyScreen> {
                       child: InkWell(
                         key: const ValueKey('create_agency_logo'),
                         borderRadius: BorderRadius.circular(AppRadius.xl),
-                        onTap: () => setState(() => _logoAdded = true),
+                        onTap: _pickLogo,
                         child: Container(
                           width: 96,
                           height: 96,
+                          clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
                             color: _logoAdded
                                 ? scheme.primaryContainer
@@ -126,28 +173,33 @@ class _CreateAgencyScreenState extends State<CreateAgencyScreen> {
                                   : BorderStyle.solid,
                             ),
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                _logoAdded
-                                    ? Icons.check_circle_outline
-                                    : Icons.add_business_outlined,
-                                size: 30,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                _logoAdded
-                                    ? 'logo_agence.png'
-                                    : 'Ajouter un logo',
-                                textAlign: TextAlign.center,
-                                style: AppTypography.labelSm.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                          child: _logoBytes != null
+                              ? Image.memory(
+                                  _logoBytes!,
+                                  fit: BoxFit.cover,
+                                  width: 96,
+                                  height: 96,
+                                )
+                              : Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      _logoAdded
+                                          ? Icons.check_circle_outline
+                                          : Icons.add_business_outlined,
+                                      size: 30,
+                                      color: scheme.primary,
+                                    ),
+                                    const SizedBox(height: AppSpacing.xs),
+                                    Text(
+                                      _logoName ?? 'Ajouter un logo',
+                                      textAlign: TextAlign.center,
+                                      style: AppTypography.labelSm.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ),
                         ),
                       ),
                     ),
@@ -155,7 +207,7 @@ class _CreateAgencyScreenState extends State<CreateAgencyScreen> {
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     _logoAdded
-                        ? 'Logo ajouté · remplacez-le en touchant l’image'
+                        ? '$_logoName · remplacez-le en touchant l’image'
                         : 'PNG ou JPG · max 5 Mo',
                     textAlign: TextAlign.center,
                     style: AppTypography.labelSm.copyWith(

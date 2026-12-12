@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/models/user_profile.dart';
 import '../../../core/router/app_router.dart';
@@ -11,10 +14,13 @@ import 'welcome_success_screen.dart';
 
 /// Configuration du profil (maquette Stitch : « Configuration du profil »).
 class ProfileSetupScreen extends StatefulWidget {
-  const ProfileSetupScreen({super.key, this.phoneNumber});
+  const ProfileSetupScreen({super.key, this.phoneNumber, this.role});
 
   /// Numéro vérifié à l'OTP, affiché ensuite sur le profil.
   final String? phoneNumber;
+
+  /// Rôle choisi à l'inscription (client/agent/agency).
+  final String? role;
 
   @override
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
@@ -35,6 +41,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _nameController = TextEditingController();
   final _agencyController = TextEditingController();
   String _city = _cities.first;
+  Uint8List? _avatarBytes;
 
   @override
   void initState() {
@@ -52,10 +59,36 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   void _onNameChanged() => setState(() {});
 
+  Future<void> _pickAvatar() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        imageQuality: 85,
+      );
+      if (picked == null) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Aucune photo sélectionnée')),
+        );
+        return;
+      }
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() => _avatarBytes = bytes);
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Photo non ajoutée')),
+      );
+    }
+  }
+
   UserProfile get _profile => UserProfile(
     fullName: _nameController.text.trim(),
     city: _city,
     phone: widget.phoneNumber,
+    role: widget.role ?? 'client',
+    avatarBytes: _avatarBytes,
     agencyName: _agencyController.text.trim().isEmpty
         ? null
         : _agencyController.text.trim(),
@@ -102,13 +135,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 Center(
                   child: InkWell(
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Ajout de photo bientôt disponible'),
-                        ),
-                      );
-                    },
+                    key: const ValueKey('profile_setup_avatar'),
+                    onTap: _pickAvatar,
                     borderRadius: BorderRadius.circular(AppRadius.full),
                     child: Semantics(
                       button: true,
@@ -130,12 +158,22 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                                     width: 2,
                                   ),
                                 ),
-                                child: Text(
-                                  initials,
-                                  style: AppTypography.headlineMd.copyWith(
-                                    color: scheme.onPrimaryContainer,
-                                  ),
-                                ),
+                                child: _avatarBytes == null
+                                    ? Text(
+                                        initials,
+                                        style: AppTypography.headlineMd
+                                            .copyWith(
+                                              color: scheme.onPrimaryContainer,
+                                            ),
+                                      )
+                                    : ClipOval(
+                                        child: Image.memory(
+                                          _avatarBytes!,
+                                          width: 96,
+                                          height: 96,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
                               ),
                               Positioned(
                                 bottom: 0,

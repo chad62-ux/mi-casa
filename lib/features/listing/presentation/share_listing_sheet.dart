@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -44,7 +45,7 @@ class _ShareListingSheet extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     final text = Uri.encodeComponent(
-      '${listing.title} — ${listing.monthlyPriceLabel} : $_link',
+      '${listing.title} — ${listing.displayPriceLabel} : $_link',
     );
     try {
       final ok = await launchUrl(
@@ -53,12 +54,16 @@ class _ShareListingSheet extends StatelessWidget {
       );
       if (!ok) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('Partage WhatsApp bientôt disponible')),
+          const SnackBar(
+            content: Text('WhatsApp non disponible sur cet appareil'),
+          ),
         );
       }
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Partage WhatsApp bientôt disponible')),
+        const SnackBar(
+          content: Text('WhatsApp non disponible sur cet appareil'),
+        ),
       );
     }
   }
@@ -66,16 +71,27 @@ class _ShareListingSheet extends StatelessWidget {
   Future<void> _openSystemShare(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
+    // Web (headless démo) : navigator.share via share_plus peut rester
+    // en attente sans jamais se refermer — aucun lancement externe,
+    // même SnackBar qu'en cas d'échec.
+    if (kIsWeb) {
+      // Sur web, le partage système fiable est la copie du lien.
+      Clipboard.setData(ClipboardData(text: _link));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Lien copié dans le presse-papiers')),
+      );
+      return;
+    }
     try {
       await SharePlus.instance.share(
         ShareParams(
-          text: '${listing.title} — ${listing.monthlyPriceLabel} : $_link',
+          text: '${listing.title} — ${listing.displayPriceLabel} : $_link',
           subject: listing.title,
         ),
       );
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Partage système bientôt disponible')),
+        const SnackBar(content: Text('Partage impossible pour le moment')),
       );
     }
   }
@@ -178,7 +194,7 @@ class _ShareListingSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          listing.monthlyPriceLabel,
+                          listing.displayPriceLabel,
                           style: AppTypography.labelMd.copyWith(
                             color: scheme.primary,
                             fontWeight: FontWeight.w600,

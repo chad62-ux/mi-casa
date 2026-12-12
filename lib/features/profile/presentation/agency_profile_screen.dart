@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/models/listing.dart';
+import '../../../core/state/favorites_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/circle_icon_button.dart';
 import '../../../core/widgets/property_image.dart';
+import '../../listing/presentation/listing_detail_screen.dart';
 import '../../search/data/demo_listings.dart';
 
 /// Profil public d'une agence (maquette Stitch : « Profil agence »).
@@ -58,6 +61,24 @@ class _AgencyProfileScreenState extends State<AgencyProfileScreen> {
     return parts.join(' · ');
   }
 
+  Future<void> _shareAgencyProfile() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text:
+              'Découvrez Estuaire Immobilier, agence immobilière vérifiée '
+              'à Libreville, Gabon, sur MI CASA.',
+          subject: 'Estuaire Immobilier',
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Partage du profil indisponible')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -97,15 +118,7 @@ class _AgencyProfileScreenState extends State<AgencyProfileScreen> {
                       iconSize: 20,
                       backgroundColor: scheme.surfaceContainerHighest,
                       foregroundColor: scheme.onSurfaceVariant,
-                      onPressed: () =>
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Partage du profil bientôt '
-                                'disponible',
-                              ),
-                            ),
-                          ),
+                      onPressed: _shareAgencyProfile,
                     ),
                   ],
                 ),
@@ -195,7 +208,10 @@ class _AgencyProfileScreenState extends State<AgencyProfileScreen> {
                     const SizedBox(height: AppSpacing.sm),
                     Row(
                       children: [
-                        _AgencyStat(value: '18', label: 'Annonces'),
+                        _AgencyStat(
+                          value: '${demoListings.length}',
+                          label: 'Annonces',
+                        ),
                         const SizedBox(width: AppSpacing.sm),
                         _AgencyStat(value: '< 2 h', label: 'Réponse moy.'),
                         const SizedBox(width: AppSpacing.sm),
@@ -261,7 +277,16 @@ class _AgencyProfileScreenState extends State<AgencyProfileScreen> {
                         title: _agencyTitle(listing),
                         specs: _specs(listing),
                         onTap: widget.onOpenListing == null
-                            ? null
+                            ? () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ListingDetailScreen(
+                                      listing: listing,
+                                      favorites: FavoritesController(),
+                                    ),
+                                  ),
+                                );
+                              }
                             : () => widget.onOpenListing!(listing),
                       );
                     },

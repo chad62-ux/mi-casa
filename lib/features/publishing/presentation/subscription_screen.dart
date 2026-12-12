@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/analytics/analytics_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../profile/presentation/profile_widgets.dart';
+import 'payment_screen.dart' show MobileOperator;
 import 'plan_detail_screen.dart';
 import 'purchase_history_screen.dart';
 
@@ -54,11 +58,135 @@ class SubscriptionScreen extends StatefulWidget {
 
 class _SubscriptionScreenState extends State<SubscriptionScreen> {
   String _selected = 'Pro';
+  String _currentPlanName = 'Pack Agence Pro';
+
+  String get _currentPlanPriceLabel {
+    for (final plan in _plans) {
+      if (plan.name == _currentPlanName) {
+        return '${plan.priceLabel} / mois';
+      }
+    }
+    return '45 000 FCFA / mois';
+  }
 
   void _renew() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Renouvellement Mobile Money bientôt disponible'),
+    final plan = _plans.firstWhere((p) => p.name == _selected);
+    var operator = MobileOperator.airtel;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: false,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final scheme = Theme.of(sheetContext).colorScheme;
+          return Container(
+            key: const ValueKey('subscription_confirm_sheet'),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageMargin,
+              AppSpacing.lg,
+              AppSpacing.pageMargin,
+              AppSpacing.lg,
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Renouveler l’abonnement',
+                    style: AppTypography.titleMd.copyWith(
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    '${plan.name} · ${plan.priceLabel} / mois',
+                    style: AppTypography.labelLg.copyWith(
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      ChoiceChip(
+                        key: const ValueKey('subscription_op_airtel'),
+                        label: const Text('Airtel Money'),
+                        selected: operator == MobileOperator.airtel,
+                        onSelected: (_) => setSheetState(
+                          () => operator = MobileOperator.airtel,
+                        ),
+                      ),
+                      ChoiceChip(
+                        key: const ValueKey('subscription_op_moov'),
+                        label: const Text('Moov Money'),
+                        selected: operator == MobileOperator.moov,
+                        onSelected: (_) =>
+                            setSheetState(() => operator = MobileOperator.moov),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Une invite de validation Mobile Money sera envoyée '
+                    'sur votre numéro. Confirmation simulée en démo, '
+                    'lancement USSD réel sur mobile.',
+                    style: AppTypography.labelSm.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  FilledButton(
+                    key: const ValueKey('subscription_confirm_pay'),
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      analytics.track('subscription_renewed', {
+                        'formule': plan.name,
+                        'operateur': operator.name,
+                      });
+                      if (!kIsWeb) {
+                        launchUrl(
+                          operator.ussdUri,
+                          mode: LaunchMode.externalApplication,
+                        ).catchError((_) => false);
+                      }
+                      _showRenewed(plan);
+                    },
+                    child: const Text('Confirmer et payer'),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextButton(
+                    key: const ValueKey('subscription_cancel'),
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    child: const Text('Annuler'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showRenewed(_SubscriptionPlan plan) {
+    setState(() => _currentPlanName = plan.name);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Abonnement renouvelé'),
+        content: Text(
+          'Votre formule ${plan.name} est active. '
+          'Prochain renouvellement le 15 janv. 2027.',
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('subscription_done_close'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Parfait'),
+          ),
+        ],
       ),
     );
   }
@@ -114,7 +242,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                   ),
                                   const SizedBox(height: AppSpacing.xs),
                                   Text(
-                                    'Pack Agence Pro',
+                                    _currentPlanName,
                                     style: AppTypography.titleMd.copyWith(
                                       color: AppColors.onDeepGreen,
                                     ),
@@ -156,7 +284,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             children: [
                               Flexible(
                                 child: Text(
-                                  '45 000 FCFA / mois',
+                                  _currentPlanPriceLabel,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.labelLg.copyWith(

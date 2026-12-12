@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../data/demo_listings.dart';
 
 class _Neighborhood {
   const _Neighborhood(this.name, this.count);
@@ -11,30 +12,23 @@ class _Neighborhood {
   final int count;
 }
 
-const _groups = <(String, List<_Neighborhood>)>[
-  (
-    'Libreville',
-    [
-      _Neighborhood('Sablière', 18),
-      _Neighborhood('Batterie IV', 24),
-      _Neighborhood('Louis', 15),
-      _Neighborhood('Centre-ville', 31),
-      _Neighborhood('Glass', 12),
-    ],
-  ),
-  (
-    'Akanda',
-    [
-      _Neighborhood('Angondjé', 27),
-      _Neighborhood('Avorbam', 14),
-      _Neighborhood('Cap Estérias', 9),
-    ],
-  ),
-  (
-    'Owendo',
-    [_Neighborhood('Alénakiri', 11), _Neighborhood('Port d’Owendo', 8)],
-  ),
-];
+/// Quartiers réellement présents dans les données démo, compteurs calculés
+/// depuis demoListings (aucun chiffre fictif affiché).
+List<(String, List<_Neighborhood>)> get _groups {
+  int countOf(String neighborhood) => demoListings
+      .where((listing) => listing.neighborhood == neighborhood)
+      .length;
+  _Neighborhood n(String name) => _Neighborhood(name, countOf(name));
+
+  return [
+    ('Libreville', [n('Sablière'), n('Batterie IV'), n('Centre-ville')]),
+    ('Akanda', [n('Angondjé')]),
+    ('Port-Gentil', [n('Balise'), n('Mandji')]),
+    ('Owendo', [n('Alénakiri'), n('Port d’Owendo')]),
+    ('Franceville', [n('Mvengué')]),
+    ('Lambaréné', [n('Centre-ville')]),
+  ];
+}
 
 int _countOf(String name) {
   for (final (_, neighborhoods) in _groups) {

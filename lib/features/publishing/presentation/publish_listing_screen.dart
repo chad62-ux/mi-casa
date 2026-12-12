@@ -5,13 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/analytics/analytics_service.dart';
+import '../../../core/models/listing.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/circle_icon_button.dart';
 import '../../../core/widgets/property_image.dart';
 import '../domain/listing_draft.dart';
+import '../domain/my_listing_status.dart';
 import 'listing_submitted_screen.dart';
+import 'my_listings_screen.dart';
 
 class _PhotoItem {
   _PhotoItem(this.id, this.asset, {this.bytes});
@@ -26,7 +29,11 @@ class _PhotoItem {
 /// Assistant de publication d'annonce en 5 étapes (maquettes Stitch :
 /// « Nouvelle annonce »).
 class PublishListingScreen extends StatefulWidget {
-  const PublishListingScreen({super.key});
+  const PublishListingScreen({super.key, this.initialListing});
+
+  /// Annonce à modifier : l'assistant démarre pré-rempli depuis ce
+  /// listing (null pour une création).
+  final Listing? initialListing;
 
   @override
   State<PublishListingScreen> createState() => _PublishListingScreenState();
@@ -71,7 +78,7 @@ class _PublishListingScreenState extends State<PublishListingScreen> {
     'assets/images/property_office.webp',
   ];
 
-  final _draft = ListingDraft();
+  late final ListingDraft _draft;
   final _addressController = TextEditingController();
   final _priceController = TextEditingController();
   final _surfaceController = TextEditingController();
@@ -79,7 +86,7 @@ class _PublishListingScreenState extends State<PublishListingScreen> {
 
   int _step = 0;
   Offset _pinFraction = const Offset(0.5, 0.5);
-  bool _certified = true;
+  bool _certified = false;
   late final List<_PhotoItem> _photos;
   int? _uploadingId;
   Timer? _uploadTimer;
@@ -88,6 +95,9 @@ class _PublishListingScreenState extends State<PublishListingScreen> {
   @override
   void initState() {
     super.initState();
+    _draft = widget.initialListing != null
+        ? ListingDraft.fromListing(widget.initialListing!)
+        : ListingDraft();
     _addressController.text = _draft.address;
     _priceController.text = ListingDraft.formatPrice(_draft.price);
     _surfaceController.text = '${_draft.area}';
@@ -261,8 +271,49 @@ class _PublishListingScreenState extends State<PublishListingScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Construit le [Listing] depuis le brouillon courant (publication
+  /// comme enregistrement en brouillon). Le draft n'a pas de titre libre :
+  /// titre assemblé depuis la catégorie et le quartier.
+  Listing _listingFromDraft() {
+    return Listing(
+      id: 'user-${DateTime.now().millisecondsSinceEpoch}',
+      title: _draft.generatedTitle,
+      neighborhood: _draft.district,
+      city: _draft.city,
+      price: ListingDraft.parsePrice(_priceController.text) ?? _draft.price,
+      imageAsset: _draft.photos.firstWhere(
+        (asset) => asset.isNotEmpty,
+        orElse: () => 'assets/images/property_villa.webp',
+      ),
+      bedrooms: _draft.bedrooms,
+      bathrooms: _draft.bathrooms,
+      area: _draft.area,
+      kind: switch (_draft.category) {
+        'Maison' => ListingKind.house,
+        'Terrain' => ListingKind.land,
+        'Bureau' => ListingKind.office,
+        'Commerce' => ListingKind.commercial,
+        _ => ListingKind.apartment,
+      },
+      forSale: _draft.transaction == 'Vente',
+      furnished: _draft.furnished,
+      description: _draft.description,
+    );
+  }
+
   void _saveDraft() {
     _syncDraftDetails();
+    demoMyListings.insert(
+      0,
+      MyListingEntry(
+        listing: _listingFromDraft(),
+        title: _draft.confirmationTitle.replaceAll(' — ', ' · '),
+        status: MyListingStatus.draft,
+        views: 0,
+        contacts: 0,
+      ),
+    );
+    persistDemoMyListings();
     _showMessage('Brouillon enregistré');
     Navigator.of(context).pop();
   }
@@ -272,8 +323,24 @@ class _PublishListingScreenState extends State<PublishListingScreen> {
       _showMessage('Cochez la certification pour publier');
       return;
     }
+    if (_photos.length < 3) {
+      _showMessage('Ajoutez au moins 3 photos');
+      return;
+    }
     _syncDraftDetails();
     analytics.track('listing_created', {'photos': _photos.length});
+    final listing = _listingFromDraft();
+    demoMyListings.insert(
+      0,
+      MyListingEntry(
+        listing: listing,
+        title: _draft.confirmationTitle.replaceAll(' — ', ' · '),
+        status: MyListingStatus.pending,
+        views: 0,
+        contacts: 0,
+      ),
+    );
+    persistDemoMyListings();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => ListingSubmittedScreen(draft: _draft),
@@ -300,14 +367,8 @@ class _PublishListingScreenState extends State<PublishListingScreen> {
     if (!mounted) return;
     if (bytes != null) {
       setState(() => _photos.add(_PhotoItem(_nextPhotoId++, '', bytes: bytes)));
-      return;
     }
-    final present = _photos.map((photo) => photo.asset).toSet();
-    final asset = _photoCycle.firstWhere(
-      (candidate) => !present.contains(candidate),
-      orElse: () => _photoCycle[_photos.length % _photoCycle.length],
-    );
-    setState(() => _photos.add(_PhotoItem(_nextPhotoId++, asset)));
+    // Annulation/erreur : aucune photo ajoutée (pas de repli démo trompeur).
   }
 
   void _removePhoto(_PhotoItem item) {
@@ -718,7 +779,7 @@ class _PublishListingScreenState extends State<PublishListingScreen> {
                     initialValue: _draft.city,
                     isExpanded: true,
                     items: [
-                      for (final city in _cities)
+                      for (final city in {..._cities, _draft.city})
                         DropdownMenuItem(
                           value: city,
                           child: Text(
@@ -747,7 +808,7 @@ class _PublishListingScreenState extends State<PublishListingScreen> {
                     initialValue: _draft.district,
                     isExpanded: true,
                     items: [
-                      for (final district in _districts)
+                      for (final district in {..._districts, _draft.district})
                         DropdownMenuItem(
                           value: district,
                           child: Text(

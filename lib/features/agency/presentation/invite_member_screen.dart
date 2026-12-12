@@ -16,7 +16,6 @@ class InviteMemberScreen extends StatefulWidget {
 
 class _InviteMemberScreenState extends State<InviteMemberScreen> {
   final _contactController = TextEditingController();
-  late final List<PendingInvitation> _pending = List.of(demoPendingInvitations);
   String _role = 'Agent';
 
   @override
@@ -36,7 +35,7 @@ class _InviteMemberScreenState extends State<InviteMemberScreen> {
       return;
     }
     setState(() {
-      _pending.insert(
+      demoPendingInvitations.insert(
         0,
         PendingInvitation(
           contact: contact,
@@ -54,8 +53,8 @@ class _InviteMemberScreenState extends State<InviteMemberScreen> {
   }
 
   void _cancel(int index) {
-    final invitation = _pending[index];
-    setState(() => _pending.removeAt(index));
+    final invitation = demoPendingInvitations[index];
+    setState(() => demoPendingInvitations.removeAt(index));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Invitation annulée pour ${invitation.contact}')),
     );
@@ -169,7 +168,7 @@ class _InviteMemberScreenState extends State<InviteMemberScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  if (_pending.isEmpty)
+                  if (demoPendingInvitations.isEmpty)
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
@@ -195,7 +194,11 @@ class _InviteMemberScreenState extends State<InviteMemberScreen> {
                       clipBehavior: Clip.antiAlias,
                       child: Column(
                         children: [
-                          for (var i = 0; i < _pending.length; i++) ...[
+                          for (
+                            var i = 0;
+                            i < demoPendingInvitations.length;
+                            i++
+                          ) ...[
                             if (i > 0)
                               Divider(height: 1, color: scheme.outlineVariant),
                             Padding(
@@ -213,7 +216,7 @@ class _InviteMemberScreenState extends State<InviteMemberScreen> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          _pending[i].contact,
+                                          demoPendingInvitations[i].contact,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: AppTypography.labelMd.copyWith(
@@ -221,8 +224,8 @@ class _InviteMemberScreenState extends State<InviteMemberScreen> {
                                           ),
                                         ),
                                         Text(
-                                          '${_pending[i].role} · '
-                                          '${_pending[i].age}',
+                                          '${demoPendingInvitations[i].role} · '
+                                          '${demoPendingInvitations[i].age}',
                                           style: AppTypography.labelSm.copyWith(
                                             color: scheme.onSurfaceVariant,
                                           ),

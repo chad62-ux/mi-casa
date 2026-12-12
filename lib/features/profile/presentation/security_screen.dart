@@ -19,10 +19,11 @@ class SecurityScreen extends StatefulWidget {
 }
 
 class _SecurityScreenState extends State<SecurityScreen> {
-  final _currentController = TextEditingController(text: 'motdepasse123');
+  final _currentController = TextEditingController();
   final _newController = TextEditingController();
   final _confirmController = TextEditingController();
   bool _otherSessionActive = true;
+  String _phoneLabel = '+241 077 45 12 89';
 
   @override
   void dispose() {
@@ -39,6 +40,10 @@ class _SecurityScreenState extends State<SecurityScreen> {
   }
 
   void _updatePassword() {
+    if (_currentController.text.isEmpty) {
+      _showMessage('Saisissez votre mot de passe actuel');
+      return;
+    }
     final newPassword = _newController.text;
     if (newPassword.length < 8) {
       _showMessage(
@@ -50,6 +55,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
       _showMessage('Les mots de passe ne correspondent pas');
       return;
     }
+    _currentController.clear();
     _newController.clear();
     _confirmController.clear();
     _showMessage('Mot de passe mis à jour');
@@ -102,7 +108,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                           rowKey: const ValueKey('security_email'),
                           icon: Icons.mail_outline,
                           title: 'Adresse e-mail',
-                          subtitle: 'marc.nzamba@gmail.com · À confirmer',
+                          subtitle: 'nadia.obiang@estuaire.ga · Vérifié',
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
@@ -116,13 +122,19 @@ class _SecurityScreenState extends State<SecurityScreen> {
                           rowKey: const ValueKey('security_phone'),
                           icon: Icons.smartphone,
                           title: 'Numéro de téléphone',
-                          subtitle: '+241 077 42 19 08 · Vérifié',
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const ChangePhoneScreen(),
-                              ),
-                            );
+                          subtitle: '$_phoneLabel · Vérifié',
+                          onTap: () async {
+                            final updated = await Navigator.of(context)
+                                .push<String>(
+                                  MaterialPageRoute<String>(
+                                    builder: (_) => ChangePhoneScreen(
+                                      currentPhone: _phoneLabel,
+                                    ),
+                                  ),
+                                );
+                            if (updated != null && mounted) {
+                              setState(() => _phoneLabel = updated);
+                            }
                           },
                         ),
                       ],

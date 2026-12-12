@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -14,6 +17,11 @@ const _cities = [
   'Lambaréné',
 ];
 
+String _initialAgencyCity() {
+  final city = demoAgencyCity.split(',').first.trim();
+  return _cities.contains(city) ? city : 'Libreville';
+}
+
 /// Écran « Modifier l'agence » (maquette Stitch).
 class EditAgencyScreen extends StatefulWidget {
   const EditAgencyScreen({super.key});
@@ -25,14 +33,13 @@ class EditAgencyScreen extends StatefulWidget {
 class _EditAgencyScreenState extends State<EditAgencyScreen> {
   final _nameController = TextEditingController(text: demoAgencyName);
   final _descriptionController = TextEditingController(
-    text:
-        'Agence immobilière agréée à Libreville depuis 2018. Vente, location '
-        'et gestion locative de villas et appartements de standing.',
+    text: demoAgencyDescription,
   );
   final _phoneController = TextEditingController(text: demoAgencyPhone);
   final _emailController = TextEditingController(text: demoAgencyEmail);
-  String _city = 'Libreville';
-  bool _logoChanged = false;
+  String _city = _initialAgencyCity();
+  Uint8List? _logoBytes;
+  String? _logoName = demoAgencyLogoName;
 
   @override
   void dispose() {
@@ -43,6 +50,25 @@ class _EditAgencyScreenState extends State<EditAgencyScreen> {
     super.dispose();
   }
 
+  Future<void> _pickLogo() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _logoBytes = bytes;
+        _logoName = picked.name;
+      });
+    } catch (_) {
+      return;
+    }
+  }
+
   void _save() {
     if (_nameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -50,6 +76,12 @@ class _EditAgencyScreenState extends State<EditAgencyScreen> {
       );
       return;
     }
+    demoAgencyName = _nameController.text.trim();
+    demoAgencyDescription = _descriptionController.text.trim();
+    demoAgencyCity = _city;
+    demoAgencyPhone = _phoneController.text.trim();
+    demoAgencyEmail = _emailController.text.trim();
+    demoAgencyLogoName = _logoName;
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Informations de l’agence enregistrées')),
@@ -141,20 +173,28 @@ class _EditAgencyScreenState extends State<EditAgencyScreen> {
                       child: InkWell(
                         key: const ValueKey('edit_agency_logo'),
                         borderRadius: BorderRadius.circular(AppRadius.xl),
-                        onTap: () => setState(() => _logoChanged = true),
+                        onTap: _pickLogo,
                         child: Column(
                           children: [
                             Container(
                               width: 84,
                               height: 84,
                               alignment: Alignment.center,
+                              clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
                                 color: AppColors.deepGreen,
                                 borderRadius: BorderRadius.circular(
                                   AppRadius.xl,
                                 ),
                               ),
-                              child: _logoChanged
+                              child: _logoBytes != null
+                                  ? Image.memory(
+                                      _logoBytes!,
+                                      fit: BoxFit.cover,
+                                      width: 84,
+                                      height: 84,
+                                    )
+                                  : _logoName != null
                                   ? const Icon(
                                       Icons.check_circle_outline,
                                       size: 32,
@@ -170,9 +210,7 @@ class _EditAgencyScreenState extends State<EditAgencyScreen> {
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              _logoChanged
-                                  ? 'logo_estuaire_2026.png'
-                                  : 'Modifier le logo',
+                              _logoName ?? 'Modifier le logo',
                               style: AppTypography.labelSm.copyWith(
                                 color: scheme.primary,
                               ),

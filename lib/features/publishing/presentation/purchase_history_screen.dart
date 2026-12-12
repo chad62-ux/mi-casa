@@ -8,18 +8,18 @@ import '../../search/data/demo_listings.dart';
 import 'boost_screen.dart';
 import 'subscription_screen.dart';
 
-enum _TxStatus {
+enum PurchaseTxStatus {
   success('Réussi'),
   pending('En attente'),
   failed('Échoué');
 
-  const _TxStatus(this.label);
+  const PurchaseTxStatus(this.label);
 
   final String label;
 }
 
-class _Transaction {
-  const _Transaction({
+class PurchaseTransaction {
+  const PurchaseTransaction({
     required this.title,
     required this.dateLabel,
     required this.reference,
@@ -33,41 +33,41 @@ class _Transaction {
   final String reference;
   final String operator;
   final String amountLabel;
-  final _TxStatus status;
+  final PurchaseTxStatus status;
 }
 
-const _transactions = [
-  _Transaction(
+final List<PurchaseTransaction> demoTransactions = [
+  PurchaseTransaction(
     title: 'Boost 7 jours — Villa La Sablière',
-    dateLabel: '08 janv. 2027',
+    dateLabel: '08 déc. 2026',
     reference: 'MC-8492',
     operator: 'Airtel Money',
-    amountLabel: '2 500 FCFA',
-    status: _TxStatus.success,
+    amountLabel: '15 000 FCFA',
+    status: PurchaseTxStatus.success,
   ),
-  _Transaction(
+  PurchaseTransaction(
     title: 'Boost 14 jours — Duplex Angondjé',
-    dateLabel: '05 janv. 2027',
+    dateLabel: '05 déc. 2026',
     reference: 'MC-8451',
     operator: 'Moov Money',
-    amountLabel: '4 500 FCFA',
-    status: _TxStatus.pending,
+    amountLabel: '25 000 FCFA',
+    status: PurchaseTxStatus.pending,
   ),
-  _Transaction(
+  PurchaseTransaction(
     title: 'Pack Agence Pro (Mensuel)',
     dateLabel: '15 déc. 2026',
     reference: 'MC-8310',
     operator: 'Airtel Money',
     amountLabel: '45 000 FCFA',
-    status: _TxStatus.success,
+    status: PurchaseTxStatus.success,
   ),
-  _Transaction(
+  PurchaseTransaction(
     title: 'Boost 30 jours — Bureau Centre-Ville',
     dateLabel: '02 déc. 2026',
     reference: 'MC-7941',
     operator: 'Airtel Money',
-    amountLabel: '8 000 FCFA',
-    status: _TxStatus.failed,
+    amountLabel: '45 000 FCFA',
+    status: PurchaseTxStatus.failed,
   ),
 ];
 
@@ -82,24 +82,18 @@ class PurchaseHistoryScreen extends StatefulWidget {
 class _PurchaseHistoryScreenState extends State<PurchaseHistoryScreen> {
   String _filter = 'Toutes';
 
-  static const _filters = [
-    'Toutes',
-    'Réussi',
-    'En attente',
-    'Échoué',
-    'Aucun achat',
-  ];
+  static const _filters = ['Toutes', 'Réussi', 'En attente', 'Échoué'];
 
-  bool get _showEmpty => _filter == 'Aucun achat';
+  bool get _showEmpty => demoTransactions.isEmpty;
 
-  List<_Transaction> get _visible {
+  List<PurchaseTransaction> get _visible {
     final byLabel = {
-      'Réussi': _TxStatus.success,
-      'En attente': _TxStatus.pending,
-      'Échoué': _TxStatus.failed,
+      'Réussi': PurchaseTxStatus.success,
+      'En attente': PurchaseTxStatus.pending,
+      'Échoué': PurchaseTxStatus.failed,
     }[_filter];
-    if (byLabel == null) return _transactions;
-    return _transactions.where((tx) => tx.status == byLabel).toList();
+    if (byLabel == null) return demoTransactions;
+    return demoTransactions.where((tx) => tx.status == byLabel).toList();
   }
 
   void _openSubscription() {
@@ -287,12 +281,21 @@ class _PurchaseHistoryScreenState extends State<PurchaseHistoryScreen> {
     );
   }
 
-  Widget _transactionCard(BuildContext context, _Transaction tx) {
+  Widget _transactionCard(BuildContext context, PurchaseTransaction tx) {
     final scheme = Theme.of(context).colorScheme;
     final (chipBg, chipFg) = switch (tx.status) {
-      _TxStatus.success => (scheme.primaryContainer, scheme.onPrimaryContainer),
-      _TxStatus.pending => (AppColors.accentGoldSoft, AppColors.onAccentGold),
-      _TxStatus.failed => (scheme.error.withValues(alpha: 0.1), scheme.error),
+      PurchaseTxStatus.success => (
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+      ),
+      PurchaseTxStatus.pending => (
+        AppColors.accentGoldSoft,
+        AppColors.onAccentGold,
+      ),
+      PurchaseTxStatus.failed => (
+        scheme.error.withValues(alpha: 0.1),
+        scheme.error,
+      ),
     };
 
     return Container(

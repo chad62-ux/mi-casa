@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/analytics/analytics_service.dart';
 import '../../../core/models/listing.dart';
 import '../../../core/models/user_profile.dart';
+import '../../../core/persistence/demo_persistence.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/state/favorites_controller.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -16,6 +19,7 @@ import '../../favorites/presentation/favorites_tab.dart';
 import '../../listing/presentation/listing_detail_screen.dart';
 import '../../messages/data/conversations.dart';
 import '../../messages/presentation/messages_tab.dart';
+import '../../profile/presentation/blocked_users_screen.dart';
 import '../../profile/presentation/profile_tab.dart';
 import '../../search/data/demo_listings.dart';
 import '../../search/presentation/search_tab.dart';
@@ -94,7 +98,13 @@ class _HomeShellState extends State<HomeShell> {
   StreamSubscription<List<ConnectivityResult>>? _connSub;
 
   late final FavoritesController _favorites = FavoritesController(
-    initialIds: demoListings.map((listing) => listing.id),
+    // Favoris de démonstration curatés (pas tout le catalogue).
+    initialIds: const [
+      'villa-sabliere',
+      'appartement-batterie-iv',
+      'duplex-angondje',
+      'bureau-centre-ville',
+    ],
   );
 
   @override
@@ -102,6 +112,105 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     analytics.track('app_open', {'source': 'home_shell'});
     _initConnectivity();
+    _restorePersistedState();
+  }
+
+  /// Restaure l'état démo persisté localement (favoris, mode vendeur,
+  /// profil, conversations, utilisateurs bloqués). Chargements
+  /// fire-and-forget : le service échoue en silence (retour null) quand
+  /// SharedPreferences est indisponible, donc aucun blocage ni crash
+  /// (tests widget sans mock inclus).
+  void _restorePersistedState() {
+    DemoPersistence.loadFavorites().then((ids) {
+      if (!mounted || ids == null) return;
+      _favorites.restore(ids);
+    });
+    DemoPersistence.loadSellerMode().then((value) {
+      if (!mounted || value == null || value == _sellerMode) return;
+      setState(() => _sellerMode = value);
+    });
+    DemoPersistence.loadProfileJson().then((json) {
+      // Un profil passé par l'inscription fraîche ne doit pas être écrasé.
+      if (!mounted || json == null || widget.profile != null) return;
+      setState(() => _profileOverride = _profileFromJson(json));
+    });
+    DemoPersistence.loadConversationsState().then((state) {
+      if (!mounted || state == null) return;
+      _applyConversationsState(state);
+      setState(() {});
+    });
+    DemoPersistence.loadBlocked().then((names) {
+      if (!mounted || names == null) return;
+      demoBlockedUsers
+        ..clear()
+        ..addAll(names);
+    });
+  }
+
+  /// Applique l'état persisté des conversations : suppression des lignes
+  /// marquées supprimées et aperçu/heure/non-lus sur les restantes.
+  /// Format : {'deleted': [ids], 'previews': {id: {preview, time, unread}}}.
+  void _applyConversationsState(Map<String, dynamic> state) {
+    final deleted = state['deleted'];
+    if (deleted is List) {
+      final deletedIds = deleted.whereType<String>().toSet();
+      conversations.removeWhere((c) => deletedIds.contains(c.id));
+    }
+    final previews = state['previews'];
+    if (previews is! Map) return;
+    for (final entry in previews.entries) {
+      final data = entry.value;
+      if (data is! Map) continue;
+      for (final conversation in conversations) {
+        if (conversation.id != entry.key) continue;
+        final preview = data['preview'];
+        if (preview is String) conversation.preview = preview;
+        final time = data['time'];
+        if (time is String) conversation.time = time;
+        final unread = data['unread'];
+        if (unread is int) {
+          conversation.unread = unread;
+        } else if (unread is num) {
+          conversation.unread = unread.toInt();
+        }
+      }
+    }
+  }
+
+  Map<String, dynamic> _profileToJson(UserProfile profile) => {
+    'fullName': profile.fullName,
+    'city': profile.city,
+    'phone': profile.phone,
+    'agencyName': profile.agencyName,
+    'bio': profile.bio,
+    'role': profile.role,
+    'avatarAsset': profile.avatarAsset,
+    'avatarBytesBase64': profile.avatarBytes == null
+        ? null
+        : base64Encode(profile.avatarBytes!),
+  };
+
+  UserProfile _profileFromJson(Map<String, dynamic> json) {
+    String? str(String key) => json[key] is String ? json[key] as String : null;
+    Uint8List? avatarBytes;
+    final encoded = str('avatarBytesBase64');
+    if (encoded != null && encoded.isNotEmpty) {
+      try {
+        avatarBytes = Uint8List.fromList(base64Decode(encoded));
+      } catch (_) {
+        avatarBytes = null;
+      }
+    }
+    return UserProfile(
+      fullName: str('fullName') ?? UserProfile.demo.fullName,
+      city: str('city') ?? UserProfile.demo.city,
+      phone: str('phone'),
+      agencyName: str('agencyName'),
+      bio: str('bio') ?? '',
+      role: str('role') ?? 'client',
+      avatarAsset: str('avatarAsset'),
+      avatarBytes: avatarBytes,
+    );
   }
 
   Future<void> _initConnectivity() async {
@@ -161,8 +270,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final baseProfile =
-        _profileOverride ?? widget.profile ?? UserProfile.demo;
+    final baseProfile = _profileOverride ?? widget.profile ?? UserProfile.demo;
     final profile = _selectedCity == null
         ? baseProfile
         : baseProfile.copyWith(city: _selectedCity);
@@ -212,6 +320,7 @@ class _HomeShellState extends State<HomeShell> {
                     onSeeAll: () => _selectTab(1),
                     onOpenProperty: _openProperty,
                     onCityTap: () => _openCityPicker(profile.city),
+                    onAvatarTap: () => _selectTab(4),
                   ),
                   SearchTab(favorites: _favorites, onOpenListing: _openDetail),
                   FavoritesTab(
@@ -219,7 +328,7 @@ class _HomeShellState extends State<HomeShell> {
                     onExplore: () => _selectTab(1),
                     onOpenListing: _openDetail,
                   ),
-                  MessagesTab(),
+                  MessagesTab(favorites: _favorites),
                   ProfileTab(
                     profile: profile,
                     favorites: _favorites,
@@ -227,10 +336,14 @@ class _HomeShellState extends State<HomeShell> {
                     onOpenListing: _openDetail,
                     onLogout: () => context.go(AppRoutes.welcome),
                     sellerMode: _sellerMode,
-                    onSellerModeChanged: (value) =>
-                        setState(() => _sellerMode = value),
-                    onProfileChanged: (updated) =>
-                        setState(() => _profileOverride = updated),
+                    onSellerModeChanged: (value) {
+                      setState(() => _sellerMode = value);
+                      DemoPersistence.saveSellerMode(value);
+                    },
+                    onProfileChanged: (updated) {
+                      setState(() => _profileOverride = updated);
+                      DemoPersistence.saveProfileJson(_profileToJson(updated));
+                    },
                   ),
                 ],
               ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/listing.dart';
+import '../../../core/persistence/demo_persistence.dart';
 import '../../../core/state/favorites_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -16,50 +17,63 @@ import 'my_listing_detail_screen.dart';
 import 'publish_listing_screen.dart';
 import 'subscription_screen.dart';
 
-class _MyListing {
-  _MyListing({
+class MyListingEntry {
+  MyListingEntry({
     required this.listing,
-    required this.title,
+    String? id,
+    String? title,
     required this.status,
     this.views,
     this.contacts,
-  });
+    this.boosted = false,
+    this.boostExpiryLabel,
+  }) : id = id ?? listing.id,
+       title = title ?? listing.title;
 
   final Listing listing;
+
+  /// Identifiant de l'entrée (par défaut celui de [listing]).
+  final String id;
   final String title;
   MyListingStatus status;
   final int? views;
   final int? contacts;
+
+  /// Boost actif acheté en session (bandeau + non-cumul).
+  bool boosted = false;
+  String? boostExpiryLabel;
 }
 
-final _myListings = [
-  _MyListing(
+/// Annonces de l'utilisateur, partagées entre publication et liste :
+/// la publication y insère en tête, la liste y mute directement.
+final List<MyListingEntry> demoMyListings = [
+  MyListingEntry(
     listing: demoListings[0],
     title: 'Villa contemporaine · La Sablière',
     status: MyListingStatus.published,
     views: 342,
     contacts: 14,
   ),
-  _MyListing(
+  MyListingEntry(
     listing: demoListings[1],
     title: 'Appartement vue mer · Batterie IV',
     status: MyListingStatus.pending,
     views: 0,
     contacts: 0,
   ),
-  _MyListing(
+  MyListingEntry(
     listing: demoListings[2],
     title: 'Duplex familial · Angondjé',
     status: MyListingStatus.draft,
   ),
-  _MyListing(
+  MyListingEntry(
     listing: demoListings[3],
     title: 'Plateau de bureau · Centre-ville',
     status: MyListingStatus.archived,
     views: 518,
     contacts: 23,
   ),
-  _MyListing(
+  MyListingEntry(
     listing: Listing(
       id: 'studio-louis',
       title: 'Studio Louis',
@@ -76,6 +90,102 @@ final _myListings = [
   ),
 ];
 
+/// Sérialise toutes les entrées de [demoMyListings] pour persistance locale.
+Future<void> persistDemoMyListings() {
+  return DemoPersistence.saveMyListingsState({
+    'entries': [
+      for (final entry in demoMyListings)
+        {
+          'id': entry.id,
+          'status': entry.status.name,
+          'title': entry.title,
+          'views': entry.views,
+          'contacts': entry.contacts,
+          'boosted': entry.boosted,
+          'boostExpiryLabel': entry.boostExpiryLabel,
+          'listing': {
+            'id': entry.listing.id,
+            'title': entry.listing.title,
+            'neighborhood': entry.listing.neighborhood,
+            'city': entry.listing.city,
+            'price': entry.listing.price,
+            'imageAsset': entry.listing.imageAsset,
+            'bedrooms': entry.listing.bedrooms,
+            'bathrooms': entry.listing.bathrooms,
+            'area': entry.listing.area,
+            'badge': entry.listing.badge.name,
+            'kind': entry.listing.kind.name,
+            'forSale': entry.listing.forSale,
+            'furnished': entry.listing.furnished,
+            'rented': entry.listing.rented,
+            'sold': entry.listing.sold,
+            'description': entry.listing.description,
+            'shortTitle': entry.listing.shortTitle,
+            'shortLocation': entry.listing.shortLocation,
+          },
+        },
+    ],
+  });
+}
+
+/// Reconstruit les entrées sérialisées par [persistDemoMyListings].
+List<MyListingEntry> myListingsFromJson(List<dynamic> entries) {
+  String? asString(dynamic value) => value is String ? value : null;
+  int? asInt(dynamic value) => value is num ? value.toInt() : null;
+  bool asBool(dynamic value, bool fallback) => value is bool ? value : fallback;
+  MyListingStatus asStatus(dynamic value) => MyListingStatus.values.firstWhere(
+    (status) => status.name == value,
+    orElse: () => MyListingStatus.pending,
+  );
+  ListingBadge asBadge(dynamic value) => ListingBadge.values.firstWhere(
+    (badge) => badge.name == value,
+    orElse: () => ListingBadge.none,
+  );
+  ListingKind asKind(dynamic value) => ListingKind.values.firstWhere(
+    (kind) => kind.name == value,
+    orElse: () => ListingKind.apartment,
+  );
+
+  final result = <MyListingEntry>[];
+  for (final raw in entries) {
+    if (raw is! Map) continue;
+    final listingRaw = raw['listing'];
+    if (listingRaw is! Map) continue;
+    result.add(
+      MyListingEntry(
+        id: asString(raw['id']) ?? asString(listingRaw['id']),
+        title: asString(raw['title']),
+        status: asStatus(raw['status']),
+        views: asInt(raw['views']),
+        contacts: asInt(raw['contacts']),
+        boosted: asBool(raw['boosted'], false),
+        boostExpiryLabel: asString(raw['boostExpiryLabel']),
+        listing: Listing(
+          id: asString(listingRaw['id']) ?? asString(raw['id']) ?? '',
+          title: asString(listingRaw['title']) ?? '',
+          neighborhood: asString(listingRaw['neighborhood']) ?? '',
+          city: asString(listingRaw['city']) ?? '',
+          price: asInt(listingRaw['price']) ?? 0,
+          imageAsset: asString(listingRaw['imageAsset']) ?? '',
+          bedrooms: asInt(listingRaw['bedrooms']),
+          bathrooms: asInt(listingRaw['bathrooms']),
+          area: asInt(listingRaw['area']),
+          badge: asBadge(listingRaw['badge']),
+          kind: asKind(listingRaw['kind']),
+          forSale: asBool(listingRaw['forSale'], false),
+          furnished: asBool(listingRaw['furnished'], false),
+          rented: asBool(listingRaw['rented'], false),
+          sold: asBool(listingRaw['sold'], false),
+          description: asString(listingRaw['description']) ?? '',
+          shortTitle: asString(listingRaw['shortTitle']),
+          shortLocation: asString(listingRaw['shortLocation']),
+        ),
+      ),
+    );
+  }
+  return result;
+}
+
 const _statusFilters = <(String, MyListingStatus?)>[
   ('Toutes', null),
   ('Publiées', MyListingStatus.published),
@@ -83,6 +193,7 @@ const _statusFilters = <(String, MyListingStatus?)>[
   ('Brouillons', MyListingStatus.draft),
   ('Archivées', MyListingStatus.archived),
   ('Refusées', MyListingStatus.refused),
+  ('Louées', MyListingStatus.rented),
   ('Vendues', MyListingStatus.sold),
 ];
 
@@ -111,13 +222,28 @@ class MyListingsScreen extends StatefulWidget {
 class _MyListingsScreenState extends State<MyListingsScreen> {
   MyListingStatus? _filter;
 
-  /// Copie mutable de la démo : les changements de statut/suppressions
-  /// faits depuis la fiche se propagent ici (quota, liste).
-  final List<_MyListing> _entries = [..._myListings];
+  /// Référence directe à [demoMyListings] (pas de copie) : les
+  /// changements de statut/suppressions faits depuis la fiche, et les
+  /// publications insérées en tête, se propagent ici (quota, liste).
+  final List<MyListingEntry> _entries = demoMyListings;
 
-  List<_MyListing> get _visible => _filter == null
+  List<MyListingEntry> get _visible => _filter == null
       ? _entries
       : _entries.where((entry) => entry.status == _filter).toList();
+
+  @override
+  void initState() {
+    super.initState();
+    DemoPersistence.loadMyListingsState().then((state) {
+      if (state != null && state['entries'] is List && mounted) {
+        setState(() {
+          demoMyListings
+            ..clear()
+            ..addAll(myListingsFromJson(state['entries'] as List<dynamic>));
+        });
+      }
+    });
+  }
 
   void _openWizardOrQuota() {
     final activeCount = _entries
@@ -161,7 +287,27 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     );
   }
 
-  void _showOptions(_MyListing entry) {
+  void _openWizardFor(Listing listing) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PublishListingScreen(initialListing: listing),
+      ),
+    );
+  }
+
+  /// « Corriger » de la bannière d'annonce refusée : édition pré-remplie
+  /// depuis le listing de l'entrée refusée.
+  void _openRejectedFix() {
+    for (final entry in _entries) {
+      if (entry.status == MyListingStatus.refused) {
+        _openWizardFor(entry.listing);
+        return;
+      }
+    }
+    _openWizard();
+  }
+
+  void _showOptions(MyListingEntry entry) {
     final scheme = Theme.of(context).colorScheme;
     final isDraft = entry.status == MyListingStatus.draft;
 
@@ -236,8 +382,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                 key: const ValueKey('listing_options_edit'),
                 icon: Icons.edit_outlined,
                 label: 'Modifier',
-                onTap: () =>
-                    _pushFromSheet(sheetContext, const PublishListingScreen()),
+                onTap: () => _pushFromSheet(
+                  sheetContext,
+                  PublishListingScreen(initialListing: entry.listing),
+                ),
               ),
             ],
           ),
@@ -312,8 +460,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   }
 
   void _openPreview(Listing listing) {
-    final favorites = widget.favorites;
-    if (favorites == null) return;
+    final favorites = widget.favorites ?? FavoritesController();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ListingDetailScreen(
@@ -326,7 +473,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     );
   }
 
-  void _openMyDetail(_MyListing entry) {
+  void _openMyDetail(MyListingEntry entry) {
     final favorites = widget.favorites;
     if (favorites == null) {
       widget.onOpenListing?.call(entry.listing);
@@ -338,8 +485,14 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
           listing: entry.listing,
           status: entry.status,
           favorites: favorites,
-          onStatusChanged: (status) => setState(() => entry.status = status),
-          onDeleted: () => setState(() => _entries.remove(entry)),
+          onStatusChanged: (status) {
+            setState(() => entry.status = status);
+            persistDemoMyListings();
+          },
+          onDeleted: () {
+            setState(() => _entries.remove(entry));
+            persistDemoMyListings();
+          },
         ),
       ),
     );
@@ -423,7 +576,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                   ),
                   children: [
                     if (_filter == null) ...[
-                      _RejectedBanner(onFix: _openWizard),
+                      _RejectedBanner(onFix: _openRejectedFix),
                       const SizedBox(height: AppSpacing.md),
                     ],
                     for (var i = 0; i < _visible.length; i++) ...[
@@ -432,9 +585,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                         key: ValueKey('my_listing_${_visible[i].listing.id}'),
                         entry: _visible[i],
                         onOptions: () => _showOptions(_visible[i]),
-                        onTap:
-                            _visible[i].status == MyListingStatus.draft &&
-                                widget.favorites != null
+                        onTap: _visible[i].status == MyListingStatus.draft
                             ? () => _openPreview(_visible[i].listing)
                             : () => _openMyDetail(_visible[i]),
                       ),
@@ -631,7 +782,7 @@ class _MyListingCard extends StatelessWidget {
     required this.onTap,
   });
 
-  final _MyListing entry;
+  final MyListingEntry entry;
   final VoidCallback onOptions;
   final VoidCallback? onTap;
 
@@ -653,7 +804,7 @@ class _MyListingCard extends StatelessWidget {
         AppColors.lightErrorContainer,
         AppColors.lightOnErrorContainer,
       ),
-      MyListingStatus.sold => (
+      MyListingStatus.rented || MyListingStatus.sold => (
         AppColors.accentGoldSoft,
         AppColors.onAccentGold,
       ),
@@ -754,7 +905,7 @@ class _MyListingCard extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          entry.listing.monthlyPriceLabel,
+                          entry.listing.displayPriceLabel,
                           style: AppTypography.labelMd.copyWith(
                             color: scheme.primary,
                             fontFeatures: const [FontFeature.tabularFigures()],

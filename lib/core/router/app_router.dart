@@ -53,7 +53,9 @@ abstract final class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.signup,
-          builder: (context, state) => const SignupPhoneScreen(),
+          builder: (context, state) => SignupPhoneScreen(
+            role: state.extra is String ? state.extra as String : null,
+          ),
         ),
         GoRoute(
           path: AppRoutes.otp,
@@ -64,14 +66,21 @@ abstract final class AppRouter {
                   ? args.phoneNumber
                   : OtpScreen.defaultPhone,
               isSignup: args is OtpArgs ? args.isSignup : true,
+              role: args is OtpArgs ? args.role : null,
             );
           },
         ),
         GoRoute(
           path: AppRoutes.profileSetup,
-          builder: (context, state) => ProfileSetupScreen(
-            phoneNumber: state.extra is String ? state.extra as String : null,
-          ),
+          builder: (context, state) {
+            final extra = state.extra;
+            return ProfileSetupScreen(
+              phoneNumber: extra is Map
+                  ? extra['phone'] as String?
+                  : (extra is String ? extra : null),
+              role: extra is Map ? extra['role'] as String? : null,
+            );
+          },
         ),
         GoRoute(
           path: AppRoutes.home,

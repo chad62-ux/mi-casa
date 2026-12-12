@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../profile/presentation/my_reports_screen.dart';
 import '../../profile/presentation/profile_widgets.dart';
 
 const _reasons = <(String, String)>[
@@ -33,6 +34,21 @@ class _ReportListingScreenState extends State<ReportListingScreen> {
   }
 
   void _submit() {
+    final reasonLabel = _reasons
+        .firstWhere((r) => r.$1 == _reason, orElse: () => _reasons.first)
+        .$2;
+    demoReports.insert(
+      0,
+      ReportItem(
+        type: 'Annonce',
+        subject: 'Annonce signalée',
+        reason: reasonLabel,
+        date: 'À l’instant',
+        reference: '#SIG-${400 + demoReports.length}',
+        status: 'En cours',
+        icon: Icons.home_work_outlined,
+      ),
+    );
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Signalement envoyé. Merci.')));

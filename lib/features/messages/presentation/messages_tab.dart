@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/state/favorites_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
@@ -9,11 +10,19 @@ import 'discussion_screen.dart';
 import 'message_search_screen.dart';
 
 /// Onglet Messages (maquette Stitch : liste des conversations).
-class MessagesTab extends StatelessWidget {
-  const MessagesTab({super.key, this.onOpenConversation});
+class MessagesTab extends StatefulWidget {
+  const MessagesTab({super.key, this.onOpenConversation, this.favorites});
 
   final ValueChanged<String>? onOpenConversation;
 
+  /// Favoris du shell, transmis à la discussion ouverte.
+  final FavoritesController? favorites;
+
+  @override
+  State<MessagesTab> createState() => _MessagesTabState();
+}
+
+class _MessagesTabState extends State<MessagesTab> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -112,17 +121,24 @@ class MessagesTab extends StatelessWidget {
               key: ValueKey('messages_conversation_${conversations[i].id}'),
               conversation: conversations[i],
               onTap: () {
-                final callback = onOpenConversation;
+                final callback = widget.onOpenConversation;
                 if (callback != null) {
                   callback(conversations[i].id);
                   return;
                 }
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        DiscussionScreen(contactId: conversations[i].id),
-                  ),
-                );
+                Navigator.of(context)
+                    .push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => DiscussionScreen(
+                          contactId: conversations[i].id,
+                          favorites: widget.favorites,
+                        ),
+                      ),
+                    )
+                    .then((_) {
+                      // Rafraîchit aperçu/non-lus après retour du fil.
+                      if (mounted) setState(() {});
+                    });
               },
             ),
           ),

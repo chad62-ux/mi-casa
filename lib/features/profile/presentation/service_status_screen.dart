@@ -52,12 +52,35 @@ class ServiceStatusScreen extends StatefulWidget {
 
 class _ServiceStatusScreenState extends State<ServiceStatusScreen> {
   bool _refreshing = false;
+  DateTime _lastChecked = DateTime(2026, 12, 10, 10, 52);
+
+  String _formatLastChecked(DateTime date) {
+    const months = [
+      'janv.',
+      'févr.',
+      'mars',
+      'avr.',
+      'mai',
+      'juin',
+      'juil.',
+      'août',
+      'sept.',
+      'oct.',
+      'nov.',
+      'déc.',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}, '
+        '${date.hour}h${date.minute.toString().padLeft(2, '0')}';
+  }
 
   Future<void> _refresh() async {
     setState(() => _refreshing = true);
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
-    setState(() => _refreshing = false);
+    setState(() {
+      _refreshing = false;
+      _lastChecked = DateTime.now();
+    });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('État des services actualisé')),
     );
@@ -149,7 +172,7 @@ class _ServiceStatusScreenState extends State<ServiceStatusScreen> {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          'Dernière vérification · 10 déc. 2026, 10h52',
+                          'Dernière vérification · ${_formatLastChecked(_lastChecked)}',
                           textAlign: TextAlign.center,
                           style: AppTypography.labelSm.copyWith(
                             color: scheme.onPrimaryContainer,

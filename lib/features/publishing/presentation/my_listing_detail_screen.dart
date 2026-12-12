@@ -11,6 +11,7 @@ import '../../listing/presentation/listing_detail_screen.dart';
 import '../domain/boost_plan.dart';
 import '../domain/my_listing_status.dart';
 import 'boost_screen.dart';
+import 'my_listings_screen.dart' show demoMyListings, MyListingEntry;
 import 'publish_listing_screen.dart';
 
 typedef _Stats = ({int views, int contacts, int favorites});
@@ -50,9 +51,15 @@ class _MyListingDetailScreenState extends State<MyListingDetailScreen> {
     _ => (views: 0, contacts: 0, favorites: 0),
   };
 
-  bool get _showBoostBanner =>
-      _status == MyListingStatus.published ||
-      _status == MyListingStatus.pending;
+  /// Entrée partagée correspondante (état boost réel de la session).
+  MyListingEntry? get _entry {
+    for (final entry in demoMyListings) {
+      if (entry.listing.id == widget.listing.id) return entry;
+    }
+    return null;
+  }
+
+  bool get _showBoostBanner => _entry?.boosted == true;
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(
@@ -61,16 +68,11 @@ class _MyListingDetailScreenState extends State<MyListingDetailScreen> {
   }
 
   void _openPreview() {
-    final favorites = widget.favorites;
-    if (favorites == null) {
-      _showMessage('Aperçu bientôt disponible');
-      return;
-    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ListingDetailScreen(
           listing: widget.listing,
-          favorites: favorites,
+          favorites: widget.favorites ?? FavoritesController(),
           preview: true,
           onEdit: _openWizard,
         ),
@@ -80,11 +82,20 @@ class _MyListingDetailScreenState extends State<MyListingDetailScreen> {
 
   void _openWizard() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const PublishListingScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => PublishListingScreen(initialListing: widget.listing),
+      ),
     );
   }
 
   void _openBoost() {
+    final entry = _entry;
+    if (entry?.boosted == true) {
+      _showMessage(
+        'Boost déjà actif jusqu’au ${entry?.boostExpiryLabel ?? 'au 18 déc. 2026'} (non-cumul)',
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BoostScreen(listing: widget.listing),
@@ -133,8 +144,8 @@ class _MyListingDetailScreenState extends State<MyListingDetailScreen> {
       content: 'Votre annonce sera retirée des résultats et marquée louée.',
       confirmLabel: 'Marquer loué',
       onConfirm: () {
-        setState(() => _status = MyListingStatus.archived);
-        widget.onStatusChanged?.call(MyListingStatus.archived);
+        setState(() => _status = MyListingStatus.rented);
+        widget.onStatusChanged?.call(MyListingStatus.rented);
         _showMessage('Annonce marquée comme louée');
       },
     );
@@ -318,7 +329,7 @@ class _MyListingDetailScreenState extends State<MyListingDetailScreen> {
                               ),
                               const SizedBox(height: AppSpacing.xs),
                               Text(
-                                widget.listing.monthlyPriceLabel,
+                                widget.listing.displayPriceLabel,
                                 style: AppTypography.labelMd.copyWith(
                                   color: scheme.primary,
                                   fontFeatures: const [
@@ -372,6 +383,7 @@ class _MyListingDetailScreenState extends State<MyListingDetailScreen> {
                               done:
                                   _status == MyListingStatus.published ||
                                   _status == MyListingStatus.archived ||
+                                  _status == MyListingStatus.rented ||
                                   _status == MyListingStatus.sold,
                               verified: true,
                             ),
@@ -418,7 +430,7 @@ class _MyListingDetailScreenState extends State<MyListingDetailScreen> {
                                 ),
                                 const SizedBox(height: AppSpacing.xs),
                                 Text(
-                                  'Expire le 18 déc. 2026',
+                                  'Expire le ${_entry?.boostExpiryLabel ?? '18 déc. 2026'}',
                                   style: AppTypography.labelSm.copyWith(
                                     color: AppColors.onAccentGold,
                                     fontFeatures: const [

@@ -11,6 +11,7 @@ import '../../../core/widgets/status_scaffold.dart';
 import '../../profile/presentation/change_phone_screen.dart';
 import '../../profile/presentation/profile_widgets.dart';
 import '../domain/boost_plan.dart';
+import 'my_listings_screen.dart' show demoMyListings, persistDemoMyListings;
 import 'payment_screen.dart';
 import 'purchase_history_screen.dart';
 import 'transaction_receipt_screen.dart';
@@ -79,7 +80,35 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
   bool _confirmed = false;
   bool _refreshing = false;
   bool _purchaseTracked = false;
+  bool _transactionAdded = false;
   Timer? _timer;
+
+  String _generateReference() {
+    var suffix = DateTime.now().millisecondsSinceEpoch % 9000 + 1000;
+    while (demoTransactions.any(
+      (tx) => tx.reference == 'MC-2026-${suffix.toString().padLeft(4, '0')}',
+    )) {
+      suffix = suffix >= 9999 ? 1000 : suffix + 1;
+    }
+    return 'MC-2026-${suffix.toString().padLeft(4, '0')}';
+  }
+
+  void _addTransactionOnce() {
+    if (_transactionAdded) return;
+    _transactionAdded = true;
+    final now = DateTime.now();
+    demoTransactions.insert(
+      0,
+      PurchaseTransaction(
+        title: '${widget.plan.title} — ${widget.listing.sellerLine}',
+        dateLabel: '${now.day} ${_monthShort[now.month - 1]} ${now.year}',
+        reference: _generateReference(),
+        operator: widget.operator.label,
+        amountLabel: widget.plan.priceLabel,
+        status: PurchaseTxStatus.success,
+      ),
+    );
+  }
 
   void _trackPurchaseOnce() {
     if (_purchaseTracked) return;
@@ -88,6 +117,21 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
       'amount': widget.plan.price,
       'days': widget.plan.days,
     });
+    _addTransactionOnce();
+    // État boost réel sur l'entrée « Mes annonces » (bandeau + non-cumul).
+    for (final entry in demoMyListings) {
+      if (entry.listing.id == widget.listing.id) {
+        entry.boosted = true;
+        entry.boostExpiryLabel = _formatDate(
+          DateTime.now().add(Duration(days: widget.plan.days)),
+        );
+      }
+    }
+    persistDemoMyListings();
+  }
+
+  static String _formatDate(DateTime date) {
+    return '${date.day} ${_monthShort[date.month - 1]} ${date.year}';
   }
 
   @override
@@ -220,7 +264,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
                   const SizedBox(width: AppSpacing.xs),
                   Flexible(
                     child: Text(
-                      'Transaction sécurisée · MI CASA',
+                      'Confirmation simulée · démo MI CASA',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.labelSm.copyWith(
@@ -716,7 +760,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
           FilledButton(
             key: const ValueKey('status_view_listing'),
             onPressed: _viewReceipt,
-            child: const Text('Voir mon annonce'),
+            child: const Text('Voir le reçu'),
           ),
         ],
       ),

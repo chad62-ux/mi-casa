@@ -6,12 +6,17 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/models/listing.dart';
 import '../../../core/analytics/analytics_service.dart';
+import '../../../core/persistence/demo_persistence.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/state/favorites_controller.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/circle_icon_button.dart';
+import '../../listing/presentation/listing_detail_screen.dart';
 import '../../search/data/demo_listings.dart';
+import '../../profile/presentation/blocked_users_screen.dart';
+import '../data/conversations.dart';
 import 'block_user_dialog.dart';
 import 'report_message_screen.dart';
 
@@ -41,7 +46,6 @@ class _ThreadMessage {
     required this.time,
     required this.outgoing,
     this.read = false,
-    this.failed = false,
     this.imageAsset,
     this.imageBytes,
     this.docName,
@@ -56,7 +60,10 @@ class _ThreadMessage {
   /// Distribué au destinataire, pas encore lu (statuts Stitch :
   /// envoyé → distribué → lu).
   bool delivered = false;
-  bool failed;
+
+  /// Vrai uniquement si un envoi échoue réellement (aucun cas démo actuel) ;
+  /// l'UI d'échec/réessai reste en place pour ce cas.
+  bool failed = false;
   final String? imageAsset;
 
   /// Photo réellement sélectionnée dans la galerie (sinon [imageAsset] démo).
@@ -135,6 +142,15 @@ List<_ThreadMessage> _seedThread(String contactId) {
       ),
     ];
   }
+  // Fil générique aligné sur l'aperçu de la liste des conversations.
+  String? previewText;
+  var previewTime = '09:18';
+  for (final conversation in conversations) {
+    if (conversation.id == contactId) {
+      previewText = conversation.preview;
+      previewTime = conversation.time;
+    }
+  }
   return [
     _ThreadMessage(
       text: 'Bonjour, votre annonce est-elle toujours disponible ?',
@@ -142,6 +158,8 @@ List<_ThreadMessage> _seedThread(String contactId) {
       outgoing: true,
       read: true,
     ),
+    if (previewText != null)
+      _ThreadMessage(text: previewText, time: previewTime, outgoing: false),
   ];
 }
 
@@ -151,9 +169,13 @@ class DiscussionScreen extends StatefulWidget {
     super.key,
     required this.contactId,
     this.onListingTap,
+    this.favorites,
   });
 
   final String contactId;
+
+  /// Favoris partagés (propagés par le shell) ; éphémère si absent.
+  final FavoritesController? favorites;
 
   /// Action de la carte annonce liée (ex. retour au détail ouvert).
   final VoidCallback? onListingTap;
@@ -165,14 +187,18 @@ class DiscussionScreen extends StatefulWidget {
 class _DiscussionScreenState extends State<DiscussionScreen> {
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
-  late final List<_ThreadMessage> _messages = _seedThread(widget.contactId);
+
+  /// Fils conservés en mémoire de session par contact : rouvrir une
+  /// conversation ne réinitialise pas les messages envoyés (démo).
+  static final Map<String, List<_ThreadMessage>> _threadCache = {};
+
+  late List<_ThreadMessage> _messages;
 
   bool _attachMenuOpen = false;
   bool _photoAttached = false;
   Uint8List? _photoBytes;
   bool _docAttached = false;
   double _docProgress = 0.68;
-  bool _sendFailureUsed = false;
   int _sentCount = 0;
   Timer? _docTimer;
 
@@ -192,6 +218,86 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
       if (listing.id == id) return listing;
     }
     return demoListings.first;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Assignation synchrone depuis le cache de session (ou seed) pour un
+    // premier rendu immédiat ; la restauration persistée la remplace
+    // ensuite de façon asynchrone (cf. ci-dessous).
+    _messages = _threadCache.putIfAbsent(
+      widget.contactId,
+      () => _seedThread(widget.contactId),
+    );
+    // Ouverture du fil = lecture (badge décrémenté en session).
+    for (final conversation in conversations) {
+      if (conversation.id == widget.contactId) conversation.unread = 0;
+    }
+    DemoPersistence.saveConversationsState(conversationsStateToJson());
+    DemoPersistence.loadThread(widget.contactId).then((data) {
+      if (!mounted) return;
+      if (data == null) {
+        // Aucune donnée persistée (mock vide en test, première ouverture) :
+        // reseed complet, même si le cache de session contenait des
+        // messages d'un écran précédent — rend les tests widget
+        // déterministes.
+        final seed = _seedThread(widget.contactId);
+        _threadCache[widget.contactId] = seed;
+        setState(() => _messages = seed);
+      } else {
+        final msgs = data.whereType<Map>().map((m) => _fromJson(m)).toList();
+        _threadCache[widget.contactId] = msgs;
+        setState(() => _messages = msgs);
+      }
+    });
+  }
+
+  /// Sérialisation du fil courant pour la persistance locale.
+  /// [imageBytes] n'est jamais persisté (restauré à null).
+  List<Map<String, dynamic>> _toJsonList() {
+    return _messages.map((message) {
+      return <String, dynamic>{
+        'text': message.text,
+        'time': message.time,
+        'outgoing': message.outgoing,
+        'read': message.read,
+        'delivered': message.delivered,
+        'failed': message.failed,
+        'imageAsset': message.imageAsset,
+        'docName': message.docName,
+        'docSize': message.docSize,
+      };
+    }).toList();
+  }
+
+  _ThreadMessage _fromJson(Map<dynamic, dynamic> json) {
+    final message = _ThreadMessage(
+      text: json['text'] as String? ?? '',
+      time: json['time'] as String? ?? '',
+      outgoing: json['outgoing'] as bool? ?? false,
+      read: json['read'] as bool? ?? false,
+      imageBytes: null,
+      imageAsset: json['imageAsset'] as String?,
+      docName: json['docName'] as String?,
+      docSize: json['docSize'] as String?,
+    );
+    message.delivered = json['delivered'] as bool? ?? false;
+    message.failed = json['failed'] as bool? ?? false;
+    return message;
+  }
+
+  void _openListingDetail() {
+    final listing = _listing;
+    if (listing == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ListingDetailScreen(
+          listing: listing,
+          favorites: widget.favorites ?? FavoritesController(),
+        ),
+      ),
+    );
   }
 
   @override
@@ -235,8 +341,11 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _photoBytes = bytes;
-      _photoAttached = true;
+      // Annulation du sélecteur : aucune pièce jointe fantôme.
+      if (bytes != null) {
+        _photoBytes = bytes;
+        _photoAttached = true;
+      }
       _attachMenuOpen = false;
     });
   }
@@ -290,40 +399,47 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
       return;
     }
     final time = _nowTime;
-    final failThis = text.isNotEmpty && !_sendFailureUsed;
-    if (failThis) _sendFailureUsed = true;
+    // Démo jury : envoi réussi déterministe dès le premier message.
+    // L'UI « Non envoyé / Réessayer » subsiste pour un vrai échec
+    // (message.failed), jamais déclenchée par un compteur premier envoi.
     _ThreadMessage? outgoingText;
+    _ThreadMessage? lastOutgoing;
     setState(() {
       if (text.isNotEmpty) {
-        outgoingText = _ThreadMessage(
-          text: text,
-          time: time,
-          outgoing: true,
-          failed: failThis,
-        );
+        outgoingText = _ThreadMessage(text: text, time: time, outgoing: true);
         _messages.add(outgoingText!);
+        lastOutgoing = outgoingText;
       }
       if (hasPhoto) {
-        _messages.add(
-          _ThreadMessage(
-            text: '',
-            time: time,
-            outgoing: true,
-            imageAsset: 'assets/images/property_villa.webp',
-            imageBytes: _photoBytes,
-          ),
+        lastOutgoing = _ThreadMessage(
+          text: '',
+          time: time,
+          outgoing: true,
+          imageAsset: 'assets/images/property_villa.webp',
+          imageBytes: _photoBytes,
         );
+        _messages.add(lastOutgoing!);
       }
       if (hasDoc) {
-        _messages.add(
-          _ThreadMessage(
-            text: '',
-            time: time,
-            outgoing: true,
-            docName: 'Dossier_locataire.pdf',
-            docSize: '3,5 Mo',
-          ),
+        lastOutgoing = _ThreadMessage(
+          text: '',
+          time: time,
+          outgoing: true,
+          docName: 'Dossier_locataire.pdf',
+          docSize: '3,5 Mo',
         );
+        _messages.add(lastOutgoing!);
+      }
+      // Aperçu de la liste mis à jour après envoi (session démo).
+      if (text.isNotEmpty) {
+        for (final conversation in conversations) {
+          if (conversation.id == widget.contactId) {
+            conversation.preview = text.length > 60
+                ? '${text.substring(0, 60)}…'
+                : text;
+            conversation.time = time;
+          }
+        }
       }
       _inputController.clear();
       _sentCount++;
@@ -332,11 +448,33 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
       _docAttached = false;
       _attachMenuOpen = false;
     });
+    DemoPersistence.saveThread(widget.contactId, _toJsonList());
+    DemoPersistence.saveConversationsState(conversationsStateToJson());
     analytics.track('message_sent', {'conversation_id': widget.contactId});
     _scrollToBottom();
-    if (outgoingText != null && !failThis) {
+    if (outgoingText != null) {
       _scheduleStatusProgression(outgoingText!);
+    } else if (lastOutgoing != null) {
+      _scheduleDeliveredRead(lastOutgoing!);
     }
+  }
+
+  /// Photo/document seuls : progression distribué → lu sans saisie/réponse.
+  void _scheduleDeliveredRead(_ThreadMessage message) {
+    _deliveredTimer?.cancel();
+    _typingTimer?.cancel();
+    _replyTimer?.cancel();
+    _deliveredTimer = Timer(const Duration(milliseconds: 800), () {
+      if (!mounted || message.failed) return;
+      setState(() => message.delivered = true);
+    });
+    _replyTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (!mounted || message.failed) return;
+      setState(() {
+        message.delivered = true;
+        message.read = true;
+      });
+    });
   }
 
   /// Progression simulée des statuts d'un message envoyé :
@@ -373,6 +511,7 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
           ),
         );
       });
+      DemoPersistence.saveThread(widget.contactId, _toJsonList());
       _scrollToBottom();
     });
   }
@@ -425,6 +564,12 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
       ),
     );
     if ((confirmed ?? false) && mounted) {
+      conversations.removeWhere(
+        (conversation) => conversation.id == widget.contactId,
+      );
+      _threadCache.remove(widget.contactId);
+      DemoPersistence.deleteThread(widget.contactId);
+      DemoPersistence.saveConversationsState(conversationsStateToJson());
       Navigator.of(context).pop();
       messenger.showSnackBar(
         const SnackBar(content: Text('Conversation supprimée')),
@@ -540,6 +685,7 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   setState(() => _messages.remove(message));
+                  DemoPersistence.saveThread(widget.contactId, _toJsonList());
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Message supprimé')),
                   );
@@ -563,6 +709,10 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
       context,
       userName: _contact.name,
       onBlocked: () {
+        if (!demoBlockedUsers.contains(_contact.name)) {
+          demoBlockedUsers.add(_contact.name);
+        }
+        DemoPersistence.saveBlocked(demoBlockedUsers);
         Navigator.of(context).pop();
         ScaffoldMessenger.of(
           context,
@@ -722,7 +872,8 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final listing = _listing;
-    final showDateSeparator = widget.contactId == 'nadia';
+    final showDateSeparator =
+        widget.contactId == 'nadia' && _messages.length >= 4;
 
     return Scaffold(
       body: Column(
@@ -809,16 +960,7 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
                       const SizedBox(height: AppSpacing.sm),
                       _ListingChip(
                         listing: listing,
-                        onTap:
-                            widget.onListingTap ??
-                            () => ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Annonce bientôt '
-                                  'disponible',
-                                ),
-                              ),
-                            ),
+                        onTap: widget.onListingTap ?? _openListingDetail,
                       ),
                     ],
                   ],
@@ -1804,7 +1946,7 @@ class _ListingChip extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      listing.monthlyPriceLabel,
+                      listing.displayPriceLabel,
                       style: AppTypography.labelSm.copyWith(
                         color: scheme.primary,
                         fontFeatures: const [FontFeature.tabularFigures()],

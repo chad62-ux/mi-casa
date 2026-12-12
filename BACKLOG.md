@@ -167,3 +167,122 @@ avatar (non-reproduit : chargement asynchrone). Nouveaux constats :
 - **Échec de build par kill mémoire** quand l'app live tourne en
   parallèle du build APK (daemon Gradle tué) — procédure : toujours
   mettre le live en pause avant `scripts/build_apk.sh`.
+
+## Audit nº3 — Démo jury : boucle Marionette + traçage statique + inventaires (déc. 2026)
+
+**Méthode.** 3 rotations Marionette, la dernière sans nouveau bug ;
+479 handlers tracés statiquement (37 findings F01–F37) et inventaires
+par domaine ; corrections appliquées puis 69 tests verts.
+
+### Corrigé avant démo
+
+- **Carte anti-crash** ✅ : la carte de recherche s'ouvre sans planter.
+- **Données complètes : 10 annonces** ✅ : catalogue de démo cohérent,
+  compteurs recalculés dessus (recherche, carte, villes, agence).
+- **Filtres réels + reset** ✅ : critères appliqués aux résultats ;
+  `Réinitialiser` rend un catalogue sans critère restrictif.
+- **Recherche sans accents** ✅ : ex. `sabliere` retrouve « Sablière ».
+- **Accueil filtrable** ✅ : les chips filtrent réellement les sections.
+- **Badge filtres réel** ✅ : compteur dynamique des critères actifs.
+- **Messagerie** ✅ : 1er envoi OK, fil persistant (aperçu mis à jour),
+  suppression de conversation/message sans crash.
+- **Favoris curatés + confirmation d'effacement** ✅ : sélection démo
+  limitée, `Tout effacer` demande confirmation.
+- **Galerie 1 photo** ✅ : seule la vraie photo du bien s'affiche (1/1).
+- **Prix vente corrects** ✅ : prix de vente sans « / mois ».
+- **Vendeur** ✅ : brouillon persisté, édition pré-remplie,
+  certification, statut « Louée » visible, boost réel (bandeau,
+  non-cumul sur une annonce déjà boostée).
+- **Abonnement** ✅ : renouvelable (feuille de confirmation, succès
+  simulé) et formule courante mise à jour après renouvellement.
+- **Signalements retrouvés** ✅ : les signalements émis sont listés.
+- **Historique alimenté par les achats** ✅ : les achats démo
+  alimentent l'historique.
+- **Agence partagée** ✅ : édition/création, membres et invitations
+  sur un état d'agence commun aux écrans.
+- **KYC : retour après remplacement** ✅ : après remplacement d'un
+  document, l'écran revient à l'état attendu.
+- **Licences réelles** ✅ : `showLicensePage` affiche les licences.
+- **Liens CGU / confidentialité tappables** ✅ : ouverture effective.
+- **Destinations des notifications réelles** ✅ : chaque notification
+  ouvre sa destination (annonce, messages, statut…).
+- **Compteurs notifications unifiés** ✅ : source unique pour les
+  badges accueil/profil et les non-lues de la boîte.
+- **Persistance locale** ✅ (`SharedPreferences`, `demo_persistence.dart`) :
+  favoris, profil édité, mode vendeur, état des conversations
+  (aperçus, non-lus, suppressions), fils de discussion par contact,
+  utilisateurs bloqués, notifications lues + préférences,
+  localisation activée, mes annonces (statuts, suppressions,
+  publications/brouillons). Local à l'appareil, sans serveur.
+
+### Reste à faire / assumé
+
+- **Backend Supabase + FCM + API marchandes (Lot B)** — impact :
+  données locales, aucun push ni paiement réel. Parade : assumé en
+  démo, libellés « démo / simulée » affichés.
+- **Thème sombre / anglais verrouillés « Bientôt »** — impact :
+  « Sombre »/« Automatique » et « English » sans effet. Parade :
+  clair et français seuls actifs, ne pas insister en démo.
+- **Ville choisie sans filtre catalogue** — impact : la ville saisie
+  ne filtre pas le catalogue de recherche. Parade : contournement
+  documenté dans `DEMO.md` (filtres / recherche texte).
+- **Carte image fixe + recentrage fictif** — impact : fond statique,
+  recentrage GPS simulé, pas de carte interactive. Parade : seuls les
+  pins de prix sont réels, à annoncer comme tels.
+- **Document chat simulé** — impact : pièce jointe PDF/document sans
+  sélecteur réel. Parade : ne pas l'utiliser en démo (`DEMO.md`).
+- **Réponses auto chat** — impact : réponse identique à chaque envoi.
+  Parade : un seul envoi texte en démo, présenté comme simulé.
+- **Photos terrain/commerce réutilisées** — impact : visuels non
+  spécifiques au bien. Parade : assumé, ne pas les présenter comme
+  des photos propres à l'annonce.
+- **Référence reçu `MC-2026-8492` codée en dur** (`transaction_receipt_screen.dart`,
+  `invoice_download_screen.dart`) — impact : même référence pour toute
+  transaction démo. Parade : assumé démo, backend (Lot B) fournira
+  la vraie référence.
+- **Dates fixes des écrans d'état démo** — impact : dates sans rapport
+  avec le jour J. Parade : groupe « APERÇU (DÉMO) » hors parcours.
+- **Compteur profil** — impact : « 5 annonces » désormais dynamique,
+  mais note `4.9` et ancienneté restent codées en dur. Parade :
+  annoncer ces stats comme de l'habillage si elles sont montrées.
+- **F03 — Archiver depuis la feuille quota** — impact : la feuille
+  répond par un SnackBar-conseil au lieu d'archiver directement.
+  Parade : instruction affichée ; la boucle fiche → liste est corrigée.
+- **F22 — Tuiles villes génériques** — impact : visuels de tuiles
+  génériques pour certaines villes. Parade : compteurs réels, images
+  assumées en démo.
+- **F24 — « Centre-ville » (Lambaréné) retiré de la feuille quartiers**
+  — impact : pas de case quartier dédiée pour Lambaréné. Parade :
+  l'annonce reste trouvable par ville + recherche texte.
+- **Garde anti-crash carte reportée** — impact : filet supplémentaire
+  au-delà du correctif anti-crash appliqué, non en place. Parade :
+  rester sur le parcours carte de `DEMO.md`, ne pas la stresser.
+
+### Findings Marionette restants
+
+Croisement fait avec le bilan F01–F37 : les findings Marionette
+antérieurs aux correctifs et couverts par un F sont reclassés selon
+le statut F ci-dessus ; ne sont affirmés « corrigés » ici que les
+items prouvés par le code ou le rapport de boucle.
+
+- **F03, F22, F24** : encore ouverts/assumés (voir « Reste à faire »).
+- **Aperçu Estuaire fantôme** — À vérifier / restant : aucune preuve
+  live ni code dans les sources accessibles ne permet de le déclarer
+  corrigé ; ne pas l'annoncer comme résolu avant re-vérification live.
+- **Cloche figée** — À vérifier / restant : les compteurs sont unifiés
+  au code (source unique des badges), mais le comportement live de la
+  cloche n'est pas prouvé dans les sources accessibles.
+- **Garde anti-crash carte reportée** — restant (voir ci-dessus).
+- **Tout autre finding Marionette sans équivalent F01–F37 et sans
+  preuve code/live** : laissé en « à vérifier », non en « corrigé ».
+
+### Chiffres finaux
+
+- **69 tests verts** après corrections : 52 tests widget/glados
+  initiaux + 17 tests de persistance.
+- **APK à reconstruire** au moment de l'écriture de cet audit :
+  aucun constat de build ni taille d'APK n'est affirmé ici.
+- **Vidéo démo 60 s** dans `demo-video/` (`mi-casa-presentation.mp4`) :
+  OpenMotion installé mais MCP incompatible Linux
+  (`No pinned native runtime for linux-x64`) — Plan B ffmpeg
+  (Chromium headless + ffmpeg), voir `demo-video/README-video.md`.

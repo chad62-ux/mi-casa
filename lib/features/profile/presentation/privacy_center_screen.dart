@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -142,9 +143,8 @@ class _PrivacyCenterScreenState extends State<PrivacyCenterScreen> {
                         ),
                         Switch(
                           key: const ValueKey('privacy_analytics'),
-                          value: _analytics,
-                          onChanged: (value) =>
-                              setState(() => _analytics = value),
+                          value: !_analytics,
+                          onChanged: (v) => setState(() => _analytics = !v),
                         ),
                       ],
                     ),
@@ -211,10 +211,22 @@ class _PrivacyCenterScreenState extends State<PrivacyCenterScreen> {
                                   color: scheme.onSurface,
                                 ),
                               ),
-                              Text(
-                                'privacy@micasa.ga · Réponse sous 48 h',
-                                style: AppTypography.labelSm.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                              GestureDetector(
+                                key: const ValueKey('privacy_dpo_email'),
+                                onTap: () {
+                                  launchUrl(
+                                    Uri.parse(
+                                      'mailto:privacy@micasa.ga'
+                                      '?subject=MI%20CASA%20—%20Confidentialité',
+                                    ),
+                                  );
+                                },
+                                child: Text(
+                                  'privacy@micasa.ga · Réponse sous 48 h',
+                                  style: AppTypography.labelSm.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    decoration: TextDecoration.underline,
+                                  ),
                                 ),
                               ),
                             ],

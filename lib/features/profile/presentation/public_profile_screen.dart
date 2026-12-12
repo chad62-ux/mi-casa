@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/models/user_profile.dart';
+import '../../search/data/demo_listings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
@@ -20,11 +22,12 @@ class PublicProfileScreen extends StatefulWidget {
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
   bool _hoursAdded = false;
   bool _areaAdded = false;
+  UserProfile? _edited;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final profile = widget.profile;
+    final profile = _edited ?? widget.profile;
     final complete = _hoursAdded && _areaAdded;
 
     return Scaffold(
@@ -49,7 +52,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   iconSize: 20,
                   backgroundColor: scheme.surfaceContainerHighest,
                   foregroundColor: scheme.onSurfaceVariant,
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () {
+                    if (_edited != null) {
+                      Navigator.of(context).pop(_edited);
+                    } else {
+                      Navigator.of(context).pop();
+                    }
+                  },
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
@@ -97,10 +106,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       CircleAvatar(
                         radius: 32,
                         backgroundColor: scheme.primaryContainer,
-                        backgroundImage: profile.avatarAsset != null
-                            ? AssetImage(profile.avatarAsset!)
-                            : null,
-                        child: profile.avatarAsset == null
+                        backgroundImage: profile.avatarBytes != null
+                            ? MemoryImage(profile.avatarBytes!)
+                            : (profile.avatarAsset != null
+                                  ? AssetImage(profile.avatarAsset!)
+                                  : null),
+                        child:
+                            (profile.avatarBytes == null &&
+                                profile.avatarAsset == null)
                             ? Text(
                                 profile.initials,
                                 style: AppTypography.titleMd.copyWith(
@@ -132,7 +145,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                               ],
                             ),
                             Text(
-                              'Agent immobilier',
+                              switch (profile.role) {
+                                'agent' => 'Agent immobilier',
+                                'agency' => 'Agence immobilière',
+                                _ => 'Particulier',
+                              },
                               style: AppTypography.labelMd.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -165,13 +182,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       Expanded(
                         child: FilledButton.icon(
                           key: const ValueKey('public_profile_edit'),
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
+                          onPressed: () async {
+                            final updated = await Navigator.of(context).push(
+                              MaterialPageRoute<UserProfile>(
                                 builder: (_) =>
                                     EditProfileScreen(profile: profile),
                               ),
                             );
+                            if (updated != null && mounted) {
+                              setState(() => _edited = updated);
+                            }
                           },
                           style: FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(44),
@@ -189,10 +209,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         child: OutlinedButton.icon(
                           key: const ValueKey('public_profile_share'),
                           onPressed: () {
+                            final slug = profile.fullName
+                                .toLowerCase()
+                                .replaceAll(RegExp(r'[^a-z0-9]'), '');
+                            Clipboard.setData(
+                              ClipboardData(text: 'https://micasa.ga/@$slug'),
+                            );
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
+                              SnackBar(
                                 content: Text(
-                                  'Lien du profil copié : micasa.ga/@nadia',
+                                  'Lien du profil copié : micasa.ga/@$slug',
                                 ),
                               ),
                             );
@@ -339,8 +365,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     ),
                   const SizedBox(height: AppSpacing.lg),
                   _StatRow(
-                    items: const [
-                      ('12', 'Annonces'),
+                    items: [
+                      ('${demoListings.length}', 'Annonces'),
                       ('4.9', 'Note'),
                       ('2 ans', 'Ancienneté'),
                     ],
@@ -354,9 +380,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Agent immobilier basé à ${profile.city}, spécialisé dans '
-                    'la location et la vente de villas et d’appartements de '
-                    'standing. Réponse sous 2 heures en journée.',
+                    profile.bio.isNotEmpty
+                        ? profile.bio
+                        : 'Agent immobilier basé à ${profile.city}, spécialisé dans '
+                              'la location et la vente de villas et d’appartements de '
+                              'standing. Réponse sous 2 heures en journée.',
                     style: AppTypography.bodyMd.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),

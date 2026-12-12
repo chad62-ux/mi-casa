@@ -12,16 +12,6 @@ import 'profile_widgets.dart';
 class AgencyInvitationScreen extends StatelessWidget {
   const AgencyInvitationScreen({super.key});
 
-  void _accept(BuildContext context) {
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Invitation acceptée — bienvenue chez Estuaire Immo'),
-      ),
-    );
-  }
-
   Future<void> _decline(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -234,7 +224,7 @@ class AgencyInvitationScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.lg),
                   FilledButton.icon(
                     key: const ValueKey('agency_invitation_accept'),
-                    onPressed: () => _accept(context),
+                    onPressed: null,
                     icon: const Icon(Icons.check, size: 18),
                     label: const Text('Accepter'),
                   ),
@@ -243,6 +233,14 @@ class AgencyInvitationScreen extends StatelessWidget {
                     key: const ValueKey('agency_invitation_decline'),
                     onPressed: () => _decline(context),
                     child: const Text('Refuser'),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Connectez-vous avec l’adresse invitée pour accepter.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.labelMd.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),

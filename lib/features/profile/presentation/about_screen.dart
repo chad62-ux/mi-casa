@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -99,10 +100,23 @@ class AboutScreen extends StatelessWidget {
                           key: const ValueKey('about_contact'),
                           icon: Icons.mail_outline,
                           label: 'Nous contacter',
-                          onTap: () => _showMessage(
-                            context,
-                            'Écrivez-nous à contact@micasa.ga',
-                          ),
+                          onTap: () async {
+                            try {
+                              final ok = await launchUrl(
+                                Uri.parse(
+                                  'mailto:contact@micasa.ga'
+                                  '?subject=MI%20CASA%20—%20Contact',
+                                ),
+                              );
+                              if (!ok) throw Exception();
+                            } catch (_) {
+                              if (!context.mounted) return;
+                              _showMessage(
+                                context,
+                                'Écrivez-nous à contact@micasa.ga',
+                              );
+                            }
+                          },
                         ),
                         Divider(height: 1, color: scheme.outlineVariant),
                         _aboutRow(

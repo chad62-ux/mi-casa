@@ -18,12 +18,20 @@ import 'search_entry_screen.dart';
 
 /// Onglet Recherche — résultats de recherche (maquette Stitch).
 class SearchTab extends StatefulWidget {
-  const SearchTab({super.key, required this.favorites, this.onOpenListing});
+  const SearchTab({
+    super.key,
+    required this.favorites,
+    this.onOpenListing,
+    this.initialFilters,
+  });
 
   final FavoritesController favorites;
 
   /// Ouvre le détail de l'annonce touchée.
   final ValueChanged<Listing>? onOpenListing;
+
+  /// Filtres appliqués dès le premier affichage (ex. alerte de notification).
+  final FilterCriteria? initialFilters;
 
   @override
   State<SearchTab> createState() => _SearchTabState();
@@ -43,11 +51,9 @@ class _SearchTabState extends State<SearchTab> {
   _SortOption _sort = _SortOption.recent;
   String _query = '';
 
-  /// Nombre de quartiers sélectionnés aux filtres (badge du bouton),
-  /// harmonisé avec l'état par défaut des filtres (2 quartiers).
-  int _filterCount = 2;
+  /// Nombre de critères de filtre actifs (badge du bouton).
+  int _filterCount = 0;
   FilterCriteria? _filters;
-  bool _retrying = false;
 
   /// Chargement initial simulé (skeleton) le temps de la démo.
   bool _loading = true;
@@ -56,6 +62,11 @@ class _SearchTabState extends State<SearchTab> {
   @override
   void initState() {
     super.initState();
+    final initialFilters = widget.initialFilters;
+    if (initialFilters != null) {
+      _filters = initialFilters;
+      _filterCount = activeFilterCount(initialFilters);
+    }
     _searchController.addListener(_onQueryChanged);
     _loadingTimer = Timer(const Duration(milliseconds: 600), () {
       if (mounted) setState(() => _loading = false);
@@ -77,16 +88,18 @@ class _SearchTabState extends State<SearchTab> {
   }
 
   List<Listing> get _results {
-    final needle = _query.toLowerCase();
+    final needle = normalizeSearchText(_query);
     var matches = needle.isEmpty
         ? [...demoListings]
         : demoListings
               .where(
                 (listing) =>
-                    listing.title.toLowerCase().contains(needle) ||
-                    listing.description.toLowerCase().contains(needle) ||
-                    listing.neighborhood.toLowerCase().contains(needle) ||
-                    listing.city.toLowerCase().contains(needle),
+                    normalizeSearchText(listing.title).contains(needle) ||
+                    normalizeSearchText(listing.description).contains(needle) ||
+                    normalizeSearchText(
+                      listing.neighborhood,
+                    ).contains(needle) ||
+                    normalizeSearchText(listing.city).contains(needle),
               )
               .toList();
 
@@ -152,24 +165,16 @@ class _SearchTabState extends State<SearchTab> {
   }
 
   Future<void> _openFilters() async {
-    final criteria = await Navigator.of(
-      context,
-    ).push<FilterCriteria>(
+    final criteria = await Navigator.of(context).push<FilterCriteria>(
       MaterialPageRoute<FilterCriteria>(
-        builder: (_) => const FiltersScreen(),
+        builder: (_) => FiltersScreen(initialCriteria: _filters, query: _query),
       ),
     );
     if (!mounted || criteria == null) return;
     setState(() {
       _filters = criteria;
-      _filterCount = criteria.neighborhoods.length;
+      _filterCount = activeFilterCount(criteria);
     });
-  }
-
-  Future<void> _retryPagination() async {
-    setState(() => _retrying = true);
-    await Future<void>.delayed(const Duration(seconds: 1));
-    if (mounted) setState(() => _retrying = false);
   }
 
   void _openMap() {
@@ -198,19 +203,24 @@ class _SearchTabState extends State<SearchTab> {
 
   Future<void> _openSaveSearch() async {
     final messenger = ScaffoldMessenger.of(context);
+    final filters = _filters;
     final saved = await showSaveSearchDialog(
       context,
       criteria: [
         _query.isEmpty ? 'Libreville' : _query,
-        'Location',
-        'Villa · Appartement',
-        'Max 1,5M FCFA',
+        if (filters != null) filters.transaction,
+        if (filters != null && filters.types.isNotEmpty)
+          filters.types.join(' · '),
+        if (filters?.city.isNotEmpty ?? false) filters!.city,
+        if (filters?.maxPrice != null) 'Max ${filters!.maxPrice} FCFA',
       ],
-      initialName: 'Villas & Appt. à Libreville',
+      initialName: _query.isEmpty
+          ? 'Recherche à Libreville'
+          : 'Recherche « $_query »',
     );
     if ((saved ?? false) && mounted) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Recherche enregistrée')),
+        const SnackBar(content: Text('Recherche enregistrée (démo locale)')),
       );
     }
   }
@@ -494,11 +504,7 @@ class _SearchTabState extends State<SearchTab> {
                       const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, i) {
                     if (i == results.length) {
-                      return _PaginationErrorCard(
-                        count: results.length,
-                        retrying: _retrying,
-                        onRetry: _retryPagination,
-                      );
+                      return _PaginationErrorCard(count: results.length);
                     }
                     return _ListingCard(
                       key: ValueKey('search_card_${results[i].id}'),
@@ -514,18 +520,11 @@ class _SearchTabState extends State<SearchTab> {
   }
 }
 
-/// Erreur de pagination en pied de liste (maquette Stitch :
-/// « Résultats — Erreur de pagination »).
+/// Fin de liste en pied de résultats (catalogue de démonstration complet).
 class _PaginationErrorCard extends StatelessWidget {
-  const _PaginationErrorCard({
-    required this.count,
-    required this.retrying,
-    required this.onRetry,
-  });
+  const _PaginationErrorCard({required this.count});
 
   final int count;
-  final bool retrying;
-  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -537,7 +536,7 @@ class _PaginationErrorCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: scheme.error.withValues(alpha: 0.4)),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         children: [
@@ -546,50 +545,29 @@ class _PaginationErrorCard extends StatelessWidget {
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: scheme.error.withValues(alpha: 0.1),
+              color: scheme.primaryContainer,
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.error_outline, size: 20, color: scheme.error),
+            child: Icon(
+              Icons.check_circle_outline,
+              size: 20,
+              color: scheme.primary,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Impossible de charger plus de résultats',
+            'Fin des résultats',
             textAlign: TextAlign.center,
             style: AppTypography.labelLg.copyWith(color: scheme.onSurface),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Les $count annonces affichées restent disponibles. Vérifiez '
-            'votre connexion puis réessayez.',
+            'Les $count annonces du catalogue de démonstration '
+            'sont affichées.',
             textAlign: TextAlign.center,
             style: AppTypography.bodyMd.copyWith(
               color: scheme.onSurfaceVariant,
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          FilledButton.icon(
-            key: const ValueKey('search_retry'),
-            onPressed: retrying ? null : onRetry,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: 10,
-              ),
-              minimumSize: const Size(0, 40),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: AppTypography.labelLg,
-            ),
-            icon: retrying
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.onDeepGreen,
-                    ),
-                  )
-                : const Icon(Icons.refresh, size: 18),
-            label: Text(retrying ? 'Nouvelle tentative…' : 'Réessayer'),
           ),
         ],
       ),
@@ -686,7 +664,7 @@ class _ListingCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      listing.monthlyPriceLabel,
+                      listing.displayPriceLabel,
                       style: AppTypography.labelLg.copyWith(
                         color: scheme.primary,
                         fontFeatures: const [FontFeature.tabularFigures()],

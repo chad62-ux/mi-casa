@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,6 +16,7 @@ import 'contact_agent_sheet.dart';
 import 'share_listing_sheet.dart';
 import '../../search/data/demo_listings.dart';
 import '../../search/presentation/map_listings_screen.dart';
+import '../../search/presentation/search_tab.dart';
 import 'photo_gallery_screen.dart';
 import 'report_listing_screen.dart';
 
@@ -55,11 +57,9 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   bool _descriptionExpanded = false;
 
   List<String> _buildGallery() {
-    final others = demoListings
-        .map((listing) => listing.imageAsset)
-        .where((asset) => asset != widget.listing.imageAsset)
-        .toList();
-    return [widget.listing.imageAsset, ...others.take(2)];
+    // Une seule photo par annonce en démo : pas d'images d'autres biens
+    // présentées comme celles-ci.
+    return [widget.listing.imageAsset];
   }
 
   Listing get listing => widget.listing;
@@ -168,12 +168,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
       );
       if (!ok) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('WhatsApp bientôt disponible')),
+          const SnackBar(
+            content: Text('WhatsApp non disponible sur cet appareil'),
+          ),
         );
       }
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('WhatsApp bientôt disponible')),
+        const SnackBar(
+          content: Text('WhatsApp non disponible sur cet appareil'),
+        ),
       );
     }
   }
@@ -184,16 +188,28 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
       'listing_id': listing.id,
     });
     final messenger = ScaffoldMessenger.of(context);
+    // En web, tel: déclenche un dialogue navigateur bloquant : on explique
+    // plutôt que de lancer le composeur (mobile inchangé).
+    if (kIsWeb) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Les appels sont disponibles dans l’application mobile',
+          ),
+        ),
+      );
+      return;
+    }
     try {
       final ok = await launchUrl(Uri.parse('tel:+$_agentPhoneDigits'));
       if (!ok) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('Appel bientôt disponible')),
+          const SnackBar(content: Text('Appel impossible pour le moment')),
         );
       }
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Appel bientôt disponible')),
+        const SnackBar(content: Text('Appel impossible pour le moment')),
       );
     }
   }
@@ -283,7 +299,12 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                             const SizedBox(height: AppSpacing.lg),
                             _Description(
                               start: _descriptionStart,
-                              more: _descriptionMore,
+                              more:
+                                  (listing.kind == ListingKind.land ||
+                                      listing.kind == ListingKind.office ||
+                                      listing.kind == ListingKind.commercial)
+                                  ? ''
+                                  : _descriptionMore,
                               expanded: _descriptionExpanded,
                               onToggle: () => setState(
                                 () => _descriptionExpanded =
@@ -340,6 +361,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                               const SizedBox(height: AppSpacing.lg),
                               _SimilarListings(
                                 current: listing,
+                                favorites: widget.favorites,
                                 onOpen: widget.onOpenListing,
                                 availableOnly: listing.rented || listing.sold,
                               ),
@@ -613,7 +635,7 @@ class _TitleBlock extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.full),
               ),
               child: Text(
-                'Location',
+                listing.forSale ? 'Vente' : 'Location',
                 style: AppTypography.labelSm.copyWith(
                   color: preview ? scheme.onPrimaryContainer : scheme.onPrimary,
                 ),
@@ -709,7 +731,7 @@ class _TitleBlock extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          listing.monthlyPriceLabel,
+          listing.forSale ? listing.priceLabel : listing.monthlyPriceLabel,
           key: const ValueKey('detail_price'),
           style: AppTypography.headlineMd.copyWith(
             color: scheme.primary,
@@ -758,11 +780,7 @@ class _Features extends StatelessWidget {
         (Icons.bed_outlined, '${listing.bedrooms}', 'Chambres'),
       if (listing.bathrooms != null)
         (Icons.bathtub_outlined, '${listing.bathrooms}', 'Salles d’eau'),
-      (
-        Icons.chair_outlined,
-        listing.bedrooms != null ? 'Oui' : 'Non',
-        'Meublé',
-      ),
+      (Icons.chair_outlined, listing.furnished ? 'Oui' : 'Non', 'Meublé'),
     ];
 
     return Row(
@@ -839,19 +857,20 @@ class _Description extends StatelessWidget {
           style: AppTypography.bodyMd.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: AppSpacing.xs),
-        TextButton(
-          key: const ValueKey('detail_description_toggle'),
-          onPressed: onToggle,
-          style: TextButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(0, 44),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        if (more.isNotEmpty)
+          TextButton(
+            key: const ValueKey('detail_description_toggle'),
+            onPressed: onToggle,
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              expanded ? 'Lire moins' : 'Lire la suite',
+              style: AppTypography.labelMd.copyWith(color: scheme.primary),
+            ),
           ),
-          child: Text(
-            expanded ? 'Lire moins' : 'Lire la suite',
-            style: AppTypography.labelMd.copyWith(color: scheme.primary),
-          ),
-        ),
       ],
     );
   }
@@ -897,9 +916,9 @@ class _Location extends StatelessWidget {
                 onPressed:
                     onOpenMap ??
                     () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Carte détaillée bientôt disponible'),
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const MapListingsScreen(),
                         ),
                       );
                     },
@@ -1019,7 +1038,7 @@ class _AgentCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Estuaire Immobilier · 18 annonces',
+                  'Estuaire Immobilier · ${demoListings.length} annonces',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.labelSm.copyWith(
@@ -1061,11 +1080,13 @@ class _AgentCard extends StatelessWidget {
 class _SimilarListings extends StatelessWidget {
   const _SimilarListings({
     required this.current,
+    required this.favorites,
     required this.onOpen,
     this.availableOnly = false,
   });
 
   final Listing current;
+  final FavoritesController favorites;
   final ValueChanged<Listing>? onOpen;
 
   /// Variante « bien loué » : seuls les biens disponibles sont proposés,
@@ -1075,14 +1096,22 @@ class _SimilarListings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final similar = demoListings
+    // Tri par vraie similarité : même type d'abord, puis même ville.
+    final candidates = demoListings
         .where(
           (listing) =>
               listing.id != current.id &&
               !(availableOnly && (listing.rented || listing.sold)),
         )
-        .take(2)
         .toList();
+    int similarityScore(Listing listing) {
+      if (listing.kind == current.kind) return 0;
+      if (listing.city == current.city) return 1;
+      return 2;
+    }
+
+    candidates.sort((a, b) => similarityScore(a).compareTo(similarityScore(b)));
+    final similar = candidates.take(2).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1100,7 +1129,16 @@ class _SimilarListings extends StatelessWidget {
             if (availableOnly)
               TextButton(
                 key: const ValueKey('detail_similar_see_all'),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      body: SearchTab(
+                        favorites: favorites,
+                        onOpenListing: onOpen,
+                      ),
+                    ),
+                  ),
+                ),
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, 44),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1151,7 +1189,9 @@ class _SimilarListings extends StatelessWidget {
                               children: [
                                 if (availableOnly) ...[
                                   Text(
-                                    'Disponible · Location',
+                                    listing.forSale
+                                        ? 'Disponible · Vente'
+                                        : 'Disponible · Location',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTypography.labelSm.copyWith(
@@ -1162,7 +1202,9 @@ class _SimilarListings extends StatelessWidget {
                                   const SizedBox(height: 2),
                                 ],
                                 Text(
-                                  listing.monthlyPriceLabel,
+                                  listing.forSale
+                                      ? listing.priceLabel
+                                      : listing.monthlyPriceLabel,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.labelMd.copyWith(

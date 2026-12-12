@@ -5,6 +5,9 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/circle_icon_button.dart';
 import '../../profile/presentation/support_screen.dart';
+import '../../publishing/domain/my_listing_status.dart';
+import '../../publishing/presentation/my_listings_screen.dart';
+import '../data/agency_demo.dart';
 import 'kyc_document_rejected_screen.dart';
 
 enum _KycStatus { pending, verified, rejected, suspended }
@@ -168,6 +171,18 @@ class _AgencyVerificationScreenState extends State<AgencyVerificationScreen> {
     );
   }
 
+  Future<void> _openRejectedDocument() async {
+    final replaced = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const KycDocumentRejectedScreen(),
+      ),
+    );
+    if (!mounted) return;
+    if (replaced ?? false) {
+      setState(() => _status = _KycStatus.pending);
+    }
+  }
+
   void _submit() {
     setState(() => _status = _KycStatus.pending);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -294,12 +309,7 @@ class _AgencyVerificationScreenState extends State<AgencyVerificationScreen> {
                           onTap: () {
                             if (_status == _KycStatus.rejected ||
                                 _status == _KycStatus.suspended) {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      const KycDocumentRejectedScreen(),
-                                ),
-                              );
+                              _openRejectedDocument();
                             } else {
                               _showKycPreview(
                                 name: 'rccm_estuaire_2026.pdf',
@@ -458,7 +468,7 @@ class _AgencyVerificationScreenState extends State<AgencyVerificationScreen> {
       _KycStatus.suspended => (
         Icons.error_outline,
         'Vérification suspendue',
-        'Le statut vérifié d’Estuaire Immobilier SARL est temporairement '
+        'Le statut vérifié de $demoAgencyName SARL est temporairement '
             'suspendu pendant l’examen de votre dossier.\n'
             'Réf. #KYC-2026-041 · 10 mars 2026',
         scheme.error,
@@ -513,10 +523,13 @@ class _AgencyVerificationScreenState extends State<AgencyVerificationScreen> {
 
   /// Impacts de la suspension (maquette « Vérification agence — Suspendue »).
   Widget _suspendedImpacts(ColorScheme scheme) {
+    final publishedCount = demoMyListings
+        .where((entry) => entry.status == MyListingStatus.published)
+        .length;
     final impacts = <(IconData, String)>[
       (
         Icons.visibility_off_outlined,
-        'Vos 8 annonces publiées sont masquées des résultats de recherche.',
+        'Vos $publishedCount annonces publiées sont masquées des résultats de recherche.',
       ),
       (
         Icons.block,

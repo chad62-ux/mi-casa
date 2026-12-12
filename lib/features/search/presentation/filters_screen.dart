@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/models/listing.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
@@ -11,7 +12,14 @@ import 'suggest_district_screen.dart';
 
 /// Écran Filtres (maquette Stitch : « Filtres »), ouvert depuis la recherche.
 class FiltersScreen extends StatefulWidget {
-  const FiltersScreen({super.key});
+  const FiltersScreen({super.key, this.initialCriteria, this.query = ''});
+
+  /// Critères courants à réhydrater (reprise sans perte à la réouverture).
+  final FilterCriteria? initialCriteria;
+
+  /// Requête texte courante de la recherche (le compteur « Voir les N
+  /// biens » l'inclut pour annoncer le vrai nombre de résultats).
+  final String query;
 
   @override
   State<FiltersScreen> createState() => _FiltersScreenState();
@@ -32,7 +40,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
     'Owendo',
     'Port-Gentil',
     'Franceville',
-    'Oyem',
+    'Lambaréné',
   ];
   static const _bedroomOptions = ['Tout', '1+', '2+', '3+', '4+', '5+'];
 
@@ -45,6 +53,37 @@ class _FiltersScreenState extends State<FiltersScreen> {
   double _budgetMax = 1500000;
   String _bedrooms = '3+';
   bool _furnished = true;
+
+  /// Plafond du slider selon la transaction (les ventes dépassent 3 M).
+  int get _sliderMax => _transaction == 'Vente' ? 150000000 : 3000000;
+
+  @override
+  void initState() {
+    super.initState();
+    final criteria = widget.initialCriteria;
+    if (criteria == null) return;
+    _transaction = criteria.transaction;
+    _types
+      ..clear()
+      ..addAll(criteria.types);
+    _city = criteria.city;
+    _neighborhoodsSelected
+      ..clear()
+      ..addAll(criteria.neighborhoods);
+    _minController.text = criteria.minPrice == null
+        ? ''
+        : _formatBudget(criteria.minPrice!.toDouble());
+    _maxController.text = criteria.maxPrice == null
+        ? ''
+        : _formatBudget(criteria.maxPrice!.toDouble());
+    _budgetMax = (criteria.maxPrice ?? 1500000)
+        .clamp(100000, _sliderMax)
+        .toDouble();
+    _bedrooms = criteria.minBedrooms == null
+        ? 'Tout'
+        : '${criteria.minBedrooms}+';
+    _furnished = criteria.furnishedOnly;
+  }
 
   @override
   void dispose() {
@@ -73,25 +112,38 @@ class _FiltersScreenState extends State<FiltersScreen> {
     );
   }
 
+  /// Résultats annoncés : critères + requête texte courante éventuelle.
+  List<Listing> _countedListings() {
+    final criteria = _currentCriteria();
+    final needle = normalizeSearchText(widget.query);
+    return demoListings.where((listing) {
+      if (!listingMatchesFilters(listing, criteria)) return false;
+      if (needle.isEmpty) return true;
+      return normalizeSearchText(listing.title).contains(needle) ||
+          normalizeSearchText(listing.description).contains(needle) ||
+          normalizeSearchText(listing.neighborhood).contains(needle) ||
+          normalizeSearchText(listing.city).contains(needle);
+    }).toList();
+  }
+
   void _apply() {
     Navigator.of(context).pop(_currentCriteria());
   }
 
   void _reset() {
+    // Réinitialiser = aucun critère (catalogue complet, transaction par défaut).
     setState(() {
       _transaction = 'Location';
       _types
         ..clear()
-        ..addAll({'Appartement', 'Villa'});
-      _city = 'Libreville';
-      _neighborhoodsSelected
-        ..clear()
-        ..addAll({'Sablière', 'Batterie IV'});
-      _minController.text = '250 000';
-      _maxController.text = '1 500 000';
-      _budgetMax = 1500000;
-      _bedrooms = '3+';
-      _furnished = true;
+        ..addAll(_propertyTypes);
+      _city = '';
+      _neighborhoodsSelected.clear();
+      _minController.text = '';
+      _maxController.text = '';
+      _budgetMax = 3000000;
+      _bedrooms = 'Tout';
+      _furnished = false;
     });
   }
 
@@ -200,7 +252,13 @@ class _FiltersScreenState extends State<FiltersScreen> {
                       const SizedBox(height: AppSpacing.sm),
                       _TransactionSegment(
                         value: _transaction,
-                        onChanged: (v) => setState(() => _transaction = v),
+                        onChanged: (v) => setState(() {
+                          _transaction = v;
+                          if (_budgetMax > _sliderMax) {
+                            _budgetMax = _sliderMax.toDouble();
+                            _maxController.text = _formatBudget(_budgetMax);
+                          }
+                        }),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       _SectionLabel('Type de bien'),
@@ -214,11 +272,19 @@ class _FiltersScreenState extends State<FiltersScreen> {
                       const SizedBox(height: AppSpacing.lg),
                       _SectionLabel('Ville'),
                       const SizedBox(height: AppSpacing.sm),
-                      DropdownButtonFormField<String>(
+                      DropdownButton<String>(
                         key: const ValueKey('filter_city'),
-                        initialValue: _city,
-                        decoration: const InputDecoration(),
+                        value: _city,
+                        isExpanded: true,
+                        underline: Container(
+                          height: 1,
+                          color: scheme.outlineVariant,
+                        ),
                         items: [
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('Toutes les villes'),
+                          ),
                           for (final city in _cities)
                             DropdownMenuItem(value: city, child: Text(city)),
                         ],
@@ -251,7 +317,11 @@ class _FiltersScreenState extends State<FiltersScreen> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      _SectionLabel('Budget mensuel (FCFA)'),
+                      _SectionLabel(
+                        _transaction == 'Vente'
+                            ? 'Prix de vente (FCFA)'
+                            : 'Budget mensuel (FCFA)',
+                      ),
                       const SizedBox(height: AppSpacing.sm),
                       Row(
                         children: [
@@ -275,9 +345,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
                       const SizedBox(height: AppSpacing.xs),
                       Slider(
                         key: const ValueKey('filter_budget_slider'),
-                        value: _budgetMax,
+                        value: _budgetMax.clamp(100000, _sliderMax).toDouble(),
                         min: 100000,
-                        max: 3000000,
+                        max: _sliderMax.toDouble(),
                         divisions: 58,
                         onChanged: (value) {
                           setState(() {
@@ -296,7 +366,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                             ),
                           ),
                           Text(
-                            '3 000 000 FCFA',
+                            _formatBudget(_sliderMax.toDouble()),
                             style: AppTypography.labelSm.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -395,7 +465,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                         key: const ValueKey('filters_apply'),
                         onPressed: _apply,
                         child: Text(
-                          'Voir les ${demoListings.where((l) => listingMatchesFilters(l, _currentCriteria())).length} biens',
+                          'Voir les ${_countedListings().length} biens',
                         ),
                       ),
                     ),

@@ -6,9 +6,120 @@ import '../../../core/theme/app_typography.dart';
 import 'profile_widgets.dart';
 import 'support_screen.dart';
 
-/// Écran « Article d'aide — FAQ » (maquette Stitch).
+/// Une section d’un article d’aide : titre, paragraphe, puces et conseil.
+class _FaqArticleSection {
+  const _FaqArticleSection({
+    required this.heading,
+    required this.paragraph,
+    this.bullets = const [],
+    this.tip,
+  });
+
+  final String heading;
+  final String paragraph;
+  final List<String> bullets;
+  final String? tip;
+}
+
+/// Un article d’aide affiché par [FaqArticleScreen].
+class _FaqArticle {
+  const _FaqArticle({
+    required this.category,
+    required this.updated,
+    required this.title,
+    required this.sections,
+  });
+
+  final String category;
+  final String updated;
+  final String title;
+  final List<_FaqArticleSection> sections;
+}
+
+const List<_FaqArticle> _kFaqArticles = [
+  _FaqArticle(
+    category: 'Publications',
+    updated: 'Mis à jour le 2 déc. 2026',
+    title: 'Comment publier et vérifier une annonce sur MI CASA ?',
+    sections: [
+      _FaqArticleSection(
+        heading: '1. Préparer les informations du bien',
+        paragraph:
+            'Avant de commencer les 5 étapes de création, assurez-vous '
+            'de disposer des éléments suivants :',
+        bullets: [
+          'Entre 3 et 12 photos nettes prises en lumière naturelle.',
+          'La ville et le quartier exacts (Libreville, Akanda, '
+              'Port-Gentil ou Franceville).',
+          'Le loyer mensuel ou le prix de vente exprimé en FCFA.',
+        ],
+      ),
+      _FaqArticleSection(
+        heading: '2. Délai de modération',
+        paragraph:
+            'Après soumission, votre annonce est examinée sous 24 à '
+            '48 heures ouvrées. Vous recevez une notification dès '
+            'qu’elle est validée, corrigée ou refusée.',
+        tip:
+            'Conseil : une annonce avec des photos lumineuses '
+            'et un prix réaliste reçoit en moyenne 3 fois plus '
+            'de contacts.',
+      ),
+    ],
+  ),
+  _FaqArticle(
+    category: 'Publications',
+    updated: 'Mis à jour le 2 déc. 2026',
+    title: 'Délais de validation d’une annonce',
+    sections: [
+      _FaqArticleSection(
+        heading: '1. Délai d’examen par la modération',
+        paragraph:
+            'Après soumission, votre annonce est examinée par notre '
+            'équipe de modération sous 24 à 48 heures ouvrées. Vous '
+            'recevez une notification dès que la validation est '
+            'terminée.',
+      ),
+      _FaqArticleSection(
+        heading: '2. Validation ou refus motivé',
+        paragraph:
+            'Votre annonce devient visible après validation, sur '
+            'l’application et le site MI CASA. En cas de refus, '
+            'celui-ci est toujours motivé : vous recevez le motif '
+            'du refus et pouvez corriger votre annonce avant de la '
+            'resoumettre.',
+      ),
+    ],
+  ),
+  _FaqArticle(
+    category: 'Tarifs',
+    updated: 'Mis à jour le 2 déc. 2026',
+    title: 'Frais et commission',
+    sections: [
+      _FaqArticleSection(
+        heading: '1. Publication gratuite',
+        paragraph:
+            'La publication d’une annonce sur MI CASA est gratuite : '
+            'vous ne payez aucun frais pour mettre votre bien en '
+            'ligne.',
+      ),
+      _FaqArticleSection(
+        heading: '2. Commission et boosts optionnels',
+        paragraph:
+            'En cas de vente via la plateforme, la commission '
+            'MI CASA de 5 % est incluse dans le prix. Les boosts '
+            'optionnels, pour mettre votre annonce en avant, sont '
+            'payants par Mobile Money.',
+      ),
+    ],
+  ),
+];
+
+/// Écran « Article d’aide — FAQ » (maquette Stitch).
 class FaqArticleScreen extends StatefulWidget {
-  const FaqArticleScreen({super.key});
+  const FaqArticleScreen({super.key, this.index = 0});
+
+  final int index;
 
   @override
   State<FaqArticleScreen> createState() => _FaqArticleScreenState();
@@ -24,6 +135,8 @@ class _FaqArticleScreenState extends State<FaqArticleScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final article =
+        _kFaqArticles[widget.index.clamp(0, _kFaqArticles.length - 1)];
 
     return Scaffold(
       body: Column(
@@ -55,7 +168,7 @@ class _FaqArticleScreenState extends State<FaqArticleScreen> {
                           borderRadius: BorderRadius.circular(AppRadius.full),
                         ),
                         child: Text(
-                          'Publications',
+                          article.category,
                           style: AppTypography.labelSm.copyWith(
                             color: scheme.onPrimaryContainer,
                             fontWeight: FontWeight.w600,
@@ -63,7 +176,7 @@ class _FaqArticleScreenState extends State<FaqArticleScreen> {
                         ),
                       ),
                       Text(
-                        'Mis à jour le 2 déc. 2026',
+                        article.updated,
                         style: AppTypography.labelSm.copyWith(
                           color: scheme.onSurfaceVariant,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -73,110 +186,94 @@ class _FaqArticleScreenState extends State<FaqArticleScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    'Comment publier et vérifier une annonce sur MI CASA ?',
+                    article.title,
                     key: const ValueKey('faq_title'),
                     style: AppTypography.headlineMd.copyWith(
                       color: scheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  Text(
-                    '1. Préparer les informations du bien',
-                    style: AppTypography.titleMd.copyWith(
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Avant de commencer les 5 étapes de création, assurez-vous '
-                    'de disposer des éléments suivants :',
-                    style: AppTypography.bodyMd.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  for (final item in const [
-                    'Entre 3 et 12 photos nettes prises en lumière naturelle.',
-                    'La ville et le quartier exacts (Libreville, Akanda, '
-                        'Port-Gentil ou Franceville).',
-                    'Le loyer mensuel ou le prix de vente exprimé en FCFA.',
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 7),
-                            child: Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: scheme.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              item,
-                              style: AppTypography.bodyMd.copyWith(
-                                color: scheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ],
+                  for (final (sectionIndex, section)
+                      in article.sections.indexed) ...[
+                    if (sectionIndex > 0) const SizedBox(height: AppSpacing.md),
+                    Text(
+                      section.heading,
+                      style: AppTypography.titleMd.copyWith(
+                        color: scheme.onSurface,
                       ),
                     ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    '2. Délai de modération',
-                    style: AppTypography.titleMd.copyWith(
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Après soumission, votre annonce est examinée sous 24 à '
-                    '48 heures ouvrées. Vous recevez une notification dès '
-                    'qu’elle est validée, corrigée ou refusée.',
-                    style: AppTypography.bodyMd.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentGoldSoft,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(
-                        color: AppColors.accentGold.withValues(alpha: 0.6),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      section.paragraph,
+                      style: AppTypography.bodyMd.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.lightbulb_outline,
-                          size: 20,
-                          color: AppColors.onAccentGold,
+                    if (section.bullets.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      for (final item in section.bullets)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 7),
+                                child: Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  item,
+                                  style: AppTypography.bodyMd.copyWith(
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            'Conseil : une annonce avec des photos lumineuses '
-                            'et un prix réaliste reçoit en moyenne 3 fois plus '
-                            'de contacts.',
-                            style: AppTypography.bodyMd.copyWith(
+                    ],
+                    if (section.tip != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          color: AppColors.accentGoldSoft,
+                          borderRadius: BorderRadius.circular(AppRadius.lg),
+                          border: Border.all(
+                            color: AppColors.accentGold.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.lightbulb_outline,
+                              size: 20,
                               color: AppColors.onAccentGold,
                             ),
-                          ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                section.tip!,
+                                style: AppTypography.bodyMd.copyWith(
+                                  color: AppColors.onAccentGold,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: AppSpacing.xl),
                   Text(
                     'Cet article vous a-t-il aidé ?',
@@ -269,24 +366,21 @@ class _FaqArticleScreenState extends State<FaqArticleScreen> {
                     clipBehavior: Clip.antiAlias,
                     child: Column(
                       children: [
-                        for (final (index, title) in const [
-                          'Comment payer un boost par Mobile Money ?',
-                          'Délai de vérification d’une agence immobilière',
-                          'Modifier ou suspendre une annonce publiée',
-                        ].indexed) ...[
+                        for (final (index, related)
+                            in _kFaqArticles.indexed) ...[
                           if (index > 0)
                             Divider(height: 1, color: scheme.outlineVariant),
                           InkWell(
                             key: ValueKey('faq_related_$index'),
                             onTap: () =>
-                                _push(context, const FaqArticleScreen()),
+                                _push(context, FaqArticleScreen(index: index)),
                             child: Padding(
                               padding: const EdgeInsets.all(AppSpacing.md),
                               child: Row(
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      title,
+                                      related.title,
                                       style: AppTypography.labelMd.copyWith(
                                         color: scheme.onSurface,
                                       ),

@@ -7,6 +7,7 @@ import '../../../core/models/user_profile.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import 'change_phone_screen.dart';
 import 'profile_widgets.dart';
 
 /// Édition du profil (maquette Stitch : « Éditer le profil »).
@@ -37,9 +38,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         : 'Conseillère immobilière à Libreville. Villas et appartements de '
               'standing à La Sablière et Batterie IV.',
   );
-  late String _city = _cities.contains(widget.profile.city)
-      ? widget.profile.city
-      : 'Libreville';
+  late String _city = widget.profile.city;
+
+  List<String> get _cityOptions => _cities.contains(widget.profile.city)
+      ? _cities
+      : [widget.profile.city, ..._cities];
 
   Uint8List? _avatarBytes;
 
@@ -60,7 +63,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       setState(() => _avatarBytes = bytes);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Photo de profil bientôt modifiable')),
+        const SnackBar(content: Text('Aucune photo sélectionnée')),
       );
     }
   }
@@ -87,9 +90,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop(updated);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Profil enregistré')),
-    );
+    messenger.showSnackBar(const SnackBar(content: Text('Profil enregistré')));
   }
 
   @override
@@ -207,7 +208,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     initialValue: _city,
                     isExpanded: true,
                     items: [
-                      for (final city in _cities)
+                      for (final city in _cityOptions)
                         DropdownMenuItem(
                           value: city,
                           child: Text(
@@ -238,26 +239,36 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     child: _label('Téléphone'),
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  TextField(
-                    key: const ValueKey('edit_profile_phone'),
-                    controller: TextEditingController(
-                      text: widget.profile.phone ?? '+241 077 45 12 89',
-                    ),
-                    enabled: false,
-                    keyboardType: TextInputType.phone,
-                    style: AppTypography.bodyMd.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                    decoration: InputDecoration(
-                      prefixIcon: Icon(
-                        Icons.lock_outlined,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
+                  InkWell(
+                    key: const ValueKey('edit_profile_phone_tap'),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ChangePhoneScreen(),
+                        ),
+                      );
+                    },
+                    child: TextField(
+                      key: const ValueKey('edit_profile_phone'),
+                      controller: TextEditingController(
+                        text: widget.profile.phone ?? '+241 077 45 12 89',
                       ),
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHighest.withValues(
-                        alpha: 0.6,
+                      enabled: false,
+                      keyboardType: TextInputType.phone,
+                      style: AppTypography.bodyMd.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      decoration: InputDecoration(
+                        prefixIcon: Icon(
+                          Icons.lock_outlined,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        filled: true,
+                        fillColor: scheme.surfaceContainerHighest.withValues(
+                          alpha: 0.6,
+                        ),
                       ),
                     ),
                   ),
@@ -265,8 +276,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Pour modifier ce numéro vérifié, contactez le '
-                      'support MI CASA.',
+                      'Touchez le champ pour modifier ce numéro vérifié.',
                       style: AppTypography.labelSm.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

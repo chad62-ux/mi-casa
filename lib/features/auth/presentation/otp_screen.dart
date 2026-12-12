@@ -21,6 +21,7 @@ class OtpScreen extends StatefulWidget {
     this.phoneNumber = defaultPhone,
     this.isSignup = true,
     this.isReset = false,
+    this.role,
   });
 
   static const defaultPhone = '+241 077 12 34 56';
@@ -33,6 +34,9 @@ class OtpScreen extends StatefulWidget {
 
   /// Réinitialisation de mot de passe : mène au nouveau mot de passe.
   final bool isReset;
+
+  /// Rôle choisi à l'inscription, transmis à la configuration du profil.
+  final String? role;
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -147,10 +151,7 @@ class _OtpScreenState extends State<OtpScreen> {
       return;
     }
 
-    analytics.track(
-      widget.isSignup ? 'sign_up' : 'login',
-      {'method': 'otp'},
-    );
+    analytics.track(widget.isSignup ? 'sign_up' : 'login', {'method': 'otp'});
     _isVerifying = true;
     // La vérification réelle sera branchée sur Supabase Auth.
     if (widget.isReset) {
@@ -158,7 +159,10 @@ class _OtpScreenState extends State<OtpScreen> {
         MaterialPageRoute<void>(builder: (_) => const NewPasswordScreen()),
       );
     } else if (widget.isSignup) {
-      context.go(AppRoutes.profileSetup, extra: widget.phoneNumber);
+      context.go(
+        AppRoutes.profileSetup,
+        extra: {'phone': widget.phoneNumber, 'role': widget.role},
+      );
     } else {
       context.go(AppRoutes.home);
     }

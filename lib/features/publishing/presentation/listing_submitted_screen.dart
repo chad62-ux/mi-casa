@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/state/favorites_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
@@ -17,13 +18,12 @@ class ListingSubmittedScreen extends StatelessWidget {
   final ListingDraft draft;
 
   void _openMyListings(BuildContext context) {
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const MyListingsScreen()),
-      );
-    }
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => MyListingsScreen(favorites: FavoritesController()),
+      ),
+      (route) => false,
+    );
   }
 
   void _publishAnother(BuildContext context) {
@@ -58,7 +58,7 @@ class ListingSubmittedScreen extends StatelessWidget {
                     iconSize: 20,
                     backgroundColor: scheme.surfaceContainerHighest,
                     foregroundColor: scheme.onSurfaceVariant,
-                    onPressed: () => _openMyListings(context),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),

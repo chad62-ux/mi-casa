@@ -8,7 +8,17 @@ import 'app.dart';
 
 Future<void> main() async {
   if (kDebugMode) {
-    MarionetteBinding.ensureInitialized();
+    // Collecteur de logs pour Marionette (`get_logs`) : les `debugPrint`
+    // de l'app sont relayés au collecteur en plus de la console.
+    final logCollector = PrintLogCollector();
+    MarionetteBinding.ensureInitialized(
+      MarionetteConfiguration(logCollector: logCollector),
+    );
+    final defaultDebugPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) {
+      if (message != null) logCollector.addLog(message);
+      defaultDebugPrint(message, wrapWidth: wrapWidth);
+    };
   } else {
     WidgetsFlutterBinding.ensureInitialized();
   }

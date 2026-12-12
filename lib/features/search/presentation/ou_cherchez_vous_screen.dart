@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../data/demo_listings.dart';
 
 class _CityOption {
   const _CityOption(this.name, this.count, {this.isAll = false});
@@ -12,14 +13,20 @@ class _CityOption {
   final bool isAll;
 }
 
-const _cities = [
-  _CityOption('Tout le Gabon', 0, isAll: true),
-  _CityOption('Libreville', 142),
-  _CityOption('Akanda', 48),
-  _CityOption('Port-Gentil', 36),
-  _CityOption('Owendo', 29),
-  _CityOption('Franceville', 18),
-];
+/// Compteurs réels calculés depuis les données démo.
+List<_CityOption> get _cities {
+  int countOf(String city) =>
+      demoListings.where((listing) => listing.city == city).length;
+  return [
+    const _CityOption('Tout le Gabon', 0, isAll: true),
+    _CityOption('Libreville', countOf('Libreville')),
+    _CityOption('Akanda', countOf('Akanda')),
+    _CityOption('Port-Gentil', countOf('Port-Gentil')),
+    _CityOption('Owendo', countOf('Owendo')),
+    _CityOption('Franceville', countOf('Franceville')),
+    _CityOption('Lambaréné', countOf('Lambaréné')),
+  ];
+}
 
 /// Où cherchez-vous ? (maquette Stitch : sélection de ville de démarrage).
 ///
@@ -76,11 +83,24 @@ class _OuCherchezVousScreenState extends State<OuCherchezVousScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Où cherchez-vous ?',
-                    style: AppTypography.headlineMd.copyWith(
-                      color: scheme.onSurface,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Où cherchez-vous ?',
+                          style: AppTypography.headlineMd.copyWith(
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        key: const ValueKey('ou_close'),
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close, size: 20),
+                        tooltip: 'Fermer',
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(

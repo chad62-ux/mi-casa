@@ -57,7 +57,7 @@ class AccountSuspendedScreen extends StatelessWidget {
       onSecondary: () {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => const LegalInfoScreen(initialTab: 1),
+            builder: (_) => const LegalInfoScreen(initialTab: 0),
           ),
         );
       },

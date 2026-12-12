@@ -5,6 +5,7 @@ enum MyListingStatus {
   draft('Brouillon'),
   archived('Archivée'),
   refused('Refusée'),
+  rented('Louée'),
   sold('Vendu');
 
   const MyListingStatus(this.label);

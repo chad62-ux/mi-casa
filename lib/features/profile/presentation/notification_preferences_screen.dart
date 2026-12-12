@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/persistence/demo_persistence.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
@@ -27,6 +28,34 @@ class _NotificationPreferencesScreenState
     'Offres Premium': false,
     'Nouveautés produit': false,
   };
+
+  @override
+  void initState() {
+    super.initState();
+    DemoPersistence.loadNotifPrefs().then((state) {
+      if (state == null || !mounted) return;
+      setState(() {
+        if (state['systemEnabled'] is bool) {
+          _systemEnabled = state['systemEnabled'] as bool;
+        }
+        final toggles = state['toggles'];
+        if (toggles is Map) {
+          for (final key in _prefs.keys) {
+            if (toggles[key] is bool) {
+              _prefs[key] = toggles[key] as bool;
+            }
+          }
+        }
+      });
+    });
+  }
+
+  void _savePrefs() {
+    DemoPersistence.saveNotifPrefs({
+      'systemEnabled': _systemEnabled,
+      'toggles': Map<String, bool>.of(_prefs),
+    });
+  }
 
   static const _descriptions = {
     'Messages': 'Nouveaux messages des acheteurs et agences',
@@ -132,6 +161,7 @@ class _NotificationPreferencesScreenState
                                                   setState(
                                                     () => _systemEnabled = true,
                                                   );
+                                                  _savePrefs();
                                                 }
                                               },
                                             ),
@@ -203,8 +233,10 @@ class _NotificationPreferencesScreenState
                                   enabled: _systemEnabled,
                                   width: 44,
                                   height: 24,
-                                  onChanged: (value) =>
-                                      setState(() => _prefs[entry.key] = value),
+                                  onChanged: (value) {
+                                    setState(() => _prefs[entry.key] = value);
+                                    _savePrefs();
+                                  },
                                 ),
                               ],
                             ),

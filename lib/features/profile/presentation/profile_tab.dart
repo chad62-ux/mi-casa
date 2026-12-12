@@ -168,7 +168,10 @@ class ProfileTab extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      _StatCard(value: '5', label: 'Annonces'),
+                      _StatCard(
+                        value: '${demoMyListings.length}',
+                        label: 'Annonces',
+                      ),
                       const SizedBox(width: AppSpacing.sm),
                       _StatCard(
                         key: const ValueKey('profile_favorites_count'),
@@ -276,13 +279,17 @@ class ProfileTab extends StatelessWidget {
                         key: const ValueKey('profile_public'),
                         icon: Icons.visibility_outlined,
                         label: 'Aperçu du profil public',
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  PublicProfileScreen(profile: profile),
-                            ),
-                          );
+                        onTap: () async {
+                          final result = await Navigator.of(context)
+                              .push<UserProfile>(
+                                MaterialPageRoute<UserProfile>(
+                                  builder: (_) =>
+                                      PublicProfileScreen(profile: profile),
+                                ),
+                              );
+                          if (result != null) {
+                            onProfileChanged?.call(result);
+                          }
                         },
                       ),
                       _MenuRow(
@@ -357,12 +364,7 @@ class ProfileTab extends StatelessWidget {
                         key: const ValueKey('profile_notifications'),
                         icon: Icons.notifications_outlined,
                         label: 'Notifications',
-                        trailing: unreadBadgeLabel(
-                          conversations.fold<int>(
-                            0,
-                            (total, c) => total + c.unread,
-                          ),
-                        ),
+                        trailing: unreadBadgeLabel(demoNotifUnreadCount),
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(

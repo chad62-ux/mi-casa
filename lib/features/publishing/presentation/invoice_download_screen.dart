@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -17,9 +18,8 @@ enum _InvoicePhase { generating, failed, done }
 
 /// Téléchargement de la facture PDF (maquette Stitch).
 ///
-/// Démonstration : la génération progresse par paliers ; un premier
-/// essai échoue à 68 % (réseau simulé), le réessai va au bout et la
-/// facture devient partageable. Aucun fichier n'est réellement produit.
+/// La progression est simulée à l'écran ; au partage, un vrai PDF est
+/// généré et transmis via la feuille système (mobile uniquement).
 class InvoiceDownloadScreen extends StatefulWidget {
   const InvoiceDownloadScreen({
     super.key,
@@ -39,7 +39,6 @@ class InvoiceDownloadScreen extends StatefulWidget {
 class _InvoiceDownloadScreenState extends State<InvoiceDownloadScreen> {
   _InvoicePhase _phase = _InvoicePhase.generating;
   double _progress = 0;
-  bool _failedOnce = false;
   Timer? _timer;
 
   @override
@@ -62,15 +61,6 @@ class _InvoiceDownloadScreenState extends State<InvoiceDownloadScreen> {
         return;
       }
       final next = (_progress + 0.04).clamp(0.0, 1.0);
-      if (!_failedOnce && next >= 0.68) {
-        _failedOnce = true;
-        timer.cancel();
-        setState(() {
-          _progress = 0.68;
-          _phase = _InvoicePhase.failed;
-        });
-        return;
-      }
       if (next >= 1.0) {
         timer.cancel();
         setState(() {
@@ -90,6 +80,15 @@ class _InvoiceDownloadScreenState extends State<InvoiceDownloadScreen> {
 
   Future<void> _shareInvoice() async {
     final messenger = ScaffoldMessenger.of(context);
+    // dart:io indisponible en web : le PDF se partage depuis le mobile.
+    if (kIsWeb) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Facture disponible dans l’application mobile'),
+        ),
+      );
+      return;
+    }
     try {
       final doc = pw.Document();
       doc.addPage(

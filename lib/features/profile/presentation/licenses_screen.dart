@@ -5,46 +5,98 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import 'profile_widgets.dart';
 
+// Dépendances réelles du pubspec (section `dependencies`, dans l'ordre du
+// fichier). `marionette_flutter` n'est utilisée qu'en debug. Le texte complet
+// de chaque licence est affiché par `showLicensePage` (voir `_openLicenses`).
 const _libraries = [
   (
-    name: 'Tailwind CSS',
-    version: 'v3.4.17',
-    license: 'Licence MIT',
-    link: 'tailwindcss.com',
-  ),
-  (
-    name: 'Inter Font',
-    version: 'v4.0',
-    license: 'SIL OFL 1.1',
-    link: 'rsms.me/inter',
-  ),
-  (
-    name: 'Material Symbols',
-    version: 'v2026',
-    license: 'Apache 2.0',
-    link: 'fonts.google.com',
-  ),
-  (
-    name: 'MapLibre GL JS',
-    version: 'v4.7.1',
+    name: 'flutter',
+    version: 'SDK Flutter',
     license: 'BSD-3-Clause',
-    link: 'maplibre.org',
+    link: 'flutter.dev',
   ),
   (
-    name: 'Day.js',
-    version: 'v1.11.13',
-    license: 'Licence MIT',
-    link: 'day.js.org',
+    name: 'flutter_localizations',
+    version: 'SDK Flutter',
+    license: 'BSD-3-Clause',
+    link: 'flutter.dev',
   ),
   (
-    name: 'libphonenumber-js',
-    version: 'v1.11.14',
+    name: 'intl',
+    version: 'any',
+    license: 'BSD-3-Clause',
+    link: 'pub.dev/packages/intl',
+  ),
+  (
+    name: 'cupertino_icons',
+    version: '^1.0.8',
     license: 'Licence MIT',
-    link: 'gitlab.com/catamphetamine',
+    link: 'pub.dev/packages/cupertino_icons',
+  ),
+  (
+    name: 'go_router',
+    version: '^17.0.0',
+    license: 'BSD-3-Clause',
+    link: 'pub.dev/packages/go_router',
+  ),
+  (
+    name: 'marionette_flutter',
+    version: '^1.0.0',
+    license: 'Apache 2.0',
+    link: 'pub.dev/packages/marionette_flutter',
+  ),
+  (
+    name: 'share_plus',
+    version: '^12.0.2',
+    license: 'BSD-3-Clause',
+    link: 'pub.dev/packages/share_plus',
+  ),
+  (
+    name: 'url_launcher',
+    version: '^6.3.2',
+    license: 'BSD-3-Clause',
+    link: 'pub.dev/packages/url_launcher',
+  ),
+  (
+    name: 'image_picker',
+    version: '^1.2.2',
+    license: 'BSD-3-Clause',
+    link: 'pub.dev/packages/image_picker',
+  ),
+  (
+    name: 'path_provider',
+    version: '^2.1.5',
+    license: 'BSD-3-Clause',
+    link: 'pub.dev/packages/path_provider',
+  ),
+  (
+    name: 'pdf',
+    version: '^3.12.0',
+    license: 'Apache 2.0',
+    link: 'pub.dev/packages/pdf',
+  ),
+  (
+    name: 'connectivity_plus',
+    version: '^7.3.2',
+    license: 'BSD-3-Clause',
+    link: 'pub.dev/packages/connectivity_plus',
+  ),
+  (
+    name: 'sentry_flutter',
+    version: '^9.30.2',
+    license: 'Licence MIT',
+    link: 'pub.dev/packages/sentry_flutter',
+  ),
+  (
+    name: 'shared_preferences',
+    version: '^2.3.2',
+    license: 'BSD-3-Clause',
+    link: 'pub.dev/packages/shared_preferences',
   ),
 ];
 
-/// Écran « Licences open source » (maquette Stitch).
+/// Écran « Licences open source » : liste les dépendances du pubspec ;
+/// « Voir » ouvre la page de licences intégrée de Flutter.
 class LicensesScreen extends StatefulWidget {
   const LicensesScreen({super.key});
 
@@ -74,23 +126,11 @@ class _LicensesScreenState extends State<LicensesScreen> {
     ];
   }
 
-  void _showLicense(String name, String license) {
-    showDialog<void>(
+  void _openLicenses() {
+    showLicensePage(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(name),
-        content: Text(
-          '$license\n\nCette bibliothèque est utilisée par MI CASA pour '
-          'construire son interface. Le texte complet de la licence est '
-          'disponible dans les mentions légales de l’application.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
-          ),
-        ],
-      ),
+      applicationName: 'MI CASA',
+      applicationVersion: '1.0.0',
     );
   }
 
@@ -179,10 +219,7 @@ class _LicensesScreenState extends State<LicensesScreen> {
                               version: libraries[i].version,
                               license: libraries[i].license,
                               link: libraries[i].link,
-                              onOpen: () => _showLicense(
-                                libraries[i].name,
-                                libraries[i].license,
-                              ),
+                              onOpen: _openLicenses,
                             ),
                           ],
                         ],
@@ -226,69 +263,73 @@ class _LibraryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppRadius.md),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Icon(Icons.code, size: 18, color: scheme.primary),
             ),
-            child: Icon(Icons.code, size: 18, color: scheme.primary),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.labelMd.copyWith(
-                          color: scheme.onSurface,
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelMd.copyWith(
+                            color: scheme.onSurface,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      version,
-                      style: AppTypography.labelSm.copyWith(
-                        color: scheme.onSurfaceVariant,
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        version,
+                        style: AppTypography.labelSm.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  '$license · $link',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.labelSm.copyWith(
-                    color: scheme.onSurfaceVariant,
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 1),
+                  Text(
+                    '$license · $link',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelSm.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          TextButton(
-            key: ValueKey('license_view_${name.toLowerCase()}'),
-            onPressed: onOpen,
-            style: TextButton.styleFrom(
-              foregroundColor: scheme.primary,
-              textStyle: AppTypography.labelSm,
-              minimumSize: const Size(44, 32),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            TextButton(
+              key: ValueKey('license_view_${name.toLowerCase()}'),
+              onPressed: onOpen,
+              style: TextButton.styleFrom(
+                foregroundColor: scheme.primary,
+                textStyle: AppTypography.labelSm,
+                minimumSize: const Size(44, 32),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              ),
+              child: const Text('Voir'),
             ),
-            child: const Text('Voir'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

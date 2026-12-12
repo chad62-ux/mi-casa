@@ -23,6 +23,7 @@ dependencies:
   pdf: ^3.12.0
   connectivity_plus: ^7.3.2
   sentry_flutter: ^9.30.2
+  shared_preferences: ^2.3.2
 
 dependency_overrides:
   # image 4.11 (via image_picker) exige l'API decodeLazy d'archive >= 4.1,

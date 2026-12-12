@@ -1,9 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/persistence/demo_persistence.dart';
+import '../../../core/state/favorites_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../listing/presentation/listing_detail_screen.dart';
+import '../../messages/presentation/discussion_screen.dart';
+import '../../publishing/presentation/my_listings_screen.dart';
+import '../../search/data/demo_listings.dart';
+import '../../search/domain/filter_criteria.dart';
+import '../../search/presentation/search_tab.dart';
 import 'profile_widgets.dart';
+
+/// État de lecture partagé des notifications de démonstration
+/// (source unique pour les badges de l'accueil et du profil).
+final List<bool> demoNotifRead = [false, false, false, true];
+
+/// Nombre de notifications de démonstration non lues.
+int get demoNotifUnreadCount => demoNotifRead.where((read) => !read).length;
 
 /// Centre de notifications (maquette Stitch : « Notifications »).
 ///
@@ -18,7 +33,7 @@ class NotificationsInboxScreen extends StatefulWidget {
 }
 
 class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
-  final List<bool> _read = [false, false, false, true];
+  final List<bool> _read = [...demoNotifRead];
 
   static const _items = [
     (
@@ -63,11 +78,87 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
     ),
   ];
 
-  void _markAllRead() => setState(() {
-    for (var i = 0; i < _read.length; i++) {
-      _read[i] = true;
+  @override
+  void initState() {
+    super.initState();
+    DemoPersistence.loadNotifRead().then((read) {
+      if (read != null && read.length == _read.length && mounted) {
+        setState(() {
+          for (var i = 0; i < _read.length; i++) {
+            _read[i] = read[i];
+            demoNotifRead[i] = read[i];
+          }
+        });
+      }
+    });
+  }
+
+  void _markAllRead() {
+    setState(() {
+      for (var i = 0; i < _read.length; i++) {
+        _read[i] = true;
+        demoNotifRead[i] = true;
+      }
+    });
+    DemoPersistence.saveNotifRead(_read);
+  }
+
+  /// Destination réelle de chaque notification de démonstration.
+  void _openDestination(BuildContext context, int index) {
+    final navigator = Navigator.of(context);
+    switch (index) {
+      case 0:
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const DiscussionScreen(contactId: 'nadia'),
+          ),
+        );
+      case 1:
+        final favorites = FavoritesController();
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('Résultats de l’alerte')),
+              body: SearchTab(
+                favorites: favorites,
+                initialFilters: const FilterCriteria(
+                  transaction: 'Location',
+                  types: {'Appartement'},
+                  city: 'Libreville',
+                  neighborhoods: {},
+                  maxPrice: 700000,
+                ),
+                onOpenListing: (listing) => navigator.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ListingDetailScreen(
+                      listing: listing,
+                      favorites: favorites,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      case 2:
+        final favorites = FavoritesController();
+        final listing = demoListings.firstWhere(
+          (entry) => entry.id == 'duplex-angondje',
+        );
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                ListingDetailScreen(listing: listing, favorites: favorites),
+          ),
+        );
+      case 3:
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => MyListingsScreen(favorites: FavoritesController()),
+          ),
+        );
     }
-  });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +229,14 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: () => setState(() => _read[index] = true),
+        onTap: () {
+          setState(() {
+            _read[index] = true;
+            demoNotifRead[index] = true;
+          });
+          DemoPersistence.saveNotifRead(_read);
+          _openDestination(context, index);
+        },
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -9,10 +10,20 @@ import 'profile_widgets.dart';
 
 enum _Severity { low, medium, high }
 
+/// Taille lisible d'une capture : « X,X Mo » au-delà de 1 Mio,
+/// sinon « X Ko » (arrondi).
+String _formatScreenshotSize(int bytes) {
+  if (bytes >= 1024 * 1024) {
+    final mo = (bytes / (1024 * 1024)).toStringAsFixed(1).replaceAll('.', ',');
+    return '$mo Mo';
+  }
+  return '${(bytes / 1024).round()} Ko';
+}
+
 /// Signalement de bug (maquette Stitch : « Signaler un bug »).
 ///
-/// Démonstration : l'envoi est simulé et les captures d'écran ne sont
-/// pas encore jointes (Lot B : Storage).
+/// Démonstration : l'envoi est simulé ; la capture éventuellement
+/// sélectionnée reste locale et n'est pas téléversée (Lot B : Storage).
 class ReportBugScreen extends StatefulWidget {
   const ReportBugScreen({super.key});
 
@@ -24,12 +35,39 @@ class _ReportBugScreenState extends State<ReportBugScreen> {
   final _descriptionController = TextEditingController();
   final _stepsController = TextEditingController();
   _Severity _severity = _Severity.low;
+  String? _screenshotName;
+  int? _screenshotSize;
 
   @override
   void dispose() {
     _descriptionController.dispose();
     _stepsController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickScreenshot() async {
+    String? name;
+    int? size;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1080,
+        imageQuality: 85,
+      );
+      if (picked != null) {
+        final bytes = await picked.readAsBytes();
+        name = picked.name;
+        size = bytes.length;
+      }
+    } catch (_) {
+      // Annulation ou erreur du sélecteur : aucun changement.
+      return;
+    }
+    if (!mounted || name == null || size == null) return;
+    setState(() {
+      _screenshotName = name;
+      _screenshotSize = size;
+    });
   }
 
   void _submit() {
@@ -162,19 +200,55 @@ class _ReportBugScreenState extends State<ReportBugScreen> {
                   const SizedBox(height: AppSpacing.sm),
                   OutlinedButton.icon(
                     key: const ValueKey('bug_add_screenshot'),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Ajout de capture bientôt disponible'),
-                        ),
-                      );
-                    },
+                    onPressed: _pickScreenshot,
                     icon: const Icon(
                       Icons.add_photo_alternate_outlined,
                       size: 18,
                     ),
                     label: const Text('Ajouter une capture'),
                   ),
+                  if (_screenshotName != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      key: const ValueKey('bug_screenshot_chip'),
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceWhite,
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline,
+                            size: 22,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              '$_screenshotName · '
+                              '${_formatScreenshotSize(_screenshotSize ?? 0)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.labelMd.copyWith(
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            key: const ValueKey('bug_screenshot_remove'),
+                            tooltip: 'Retirer la capture',
+                            onPressed: () => setState(() {
+                              _screenshotName = null;
+                              _screenshotSize = null;
+                            }),
+                            icon: const Icon(Icons.close, size: 18),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.md),
