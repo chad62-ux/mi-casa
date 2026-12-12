@@ -1,61 +1,92 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
+# ── OS ────────────────────────────────────────────────────────────────
 .DS_Store
-.atom/
-.build/
-.buildlog/
-.history
-.svn/
-.swiftpm/
-migrate_working_dir/
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
 
-# IntelliJ related
+# ── Éditeurs / IDE ────────────────────────────────────────────────────
+.idea/
 *.iml
 *.ipr
 *.iws
-.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+*.code-workspace
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
+# ── Flutter / Dart ────────────────────────────────────────────────────
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
+.packages
 .pub-cache/
 .pub/
-/build/
-/coverage/
+build/
+coverage/
 
-# Symbolication related
+# Symbolication
 app.*.symbols
 
-# Obfuscation related
+# Obfuscation
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# Keystores / signatures (secrets — ne jamais versionner)
+*.jks
+*.keystore
+*.p12
+*.pem
+key.properties
+**/key.properties
+
+# ── Android ───────────────────────────────────────────────────────────
+**/android/**/local.properties
+**/android/.gradle/
+**/android/**/build/
 /android/app/debug
 /android/app/profile
 /android/app/release
-
-# Binaires et artefacts locaux (trop lourds pour Git)
 *.apk
 *.aab
-.opencode/
-LIENS_LIVE.txt
 
-# Back-office Next.js
+# ── iOS ───────────────────────────────────────────────────────────────
+**/ios/**/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/flutter_assets/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/**/DerivedData/
+*.ipa
+
+# ── macOS desktop (si ajouté plus tard) ───────────────────────────────
+**/macos/Flutter/ephemeral/
+
+# ── Next.js (back-office admin/) ──────────────────────────────────────
+node_modules/
 admin/node_modules/
 admin/.next/
-admin/.env*.local
+admin/out/
+admin/.vercel/
+admin/*.tsbuildinfo
+next-env.d.ts
 
-# Secrets
+# ── Logs ──────────────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── Secrets / environnement local ─────────────────────────────────────
 .env
 .env.*
 !.env.example
+admin/.env*.local
+.sentryclirc
+
+# ── Fichiers de session locaux (non versionnés) ───────────────────────
+.opencode/
+LIENS_LIVE.txt
